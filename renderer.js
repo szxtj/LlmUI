@@ -611,15 +611,25 @@ function addMessageToUI(role, content, isStreaming = false) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${role}`;
 
-    const avatar = role === 'user' ? '用户' : 'AI';
     const avatarClass = role === 'user' ? 'user' : 'assistant';
 
     messageDiv.innerHTML = `
         <div class="message-content">
-            <div class="avatar ${avatarClass}">${avatar.charAt(0)}</div>
+            <div class="avatar ${avatarClass}"></div>
             <div class="message-text"></div>
         </div>
     `;
+
+    // 单独设置头像内容以避免innerHTML解析问题
+    const avatarElement = messageDiv.querySelector('.avatar');
+    if (role === 'user') {
+        avatarElement.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+        </svg>`;
+    } else {
+        avatarElement.textContent = 'AI';
+    }
 
     const messageText = messageDiv.querySelector('.message-text');
 
@@ -660,7 +670,15 @@ async function sendMessage() {
     // 更新输入框状态，显示停止按钮
     updateInputState();
 
-    currentMessages.push({ role: 'user', content: message });
+    // 构建用户消息，如果连接了数据库则添加结构信息
+    let userMessage = message;
+    if (window.dbManager && window.dbManager.isConnected) {
+        const schemaPrompt = window.dbManager.getSchemaPrompt();
+        userMessage = message + schemaPrompt;
+    }
+
+    currentMessages.push({ role: 'user', content: userMessage });
+    // UI中只显示用户输入的原始消息
     addMessageToUI('user', message);
 
     const assistantMessage = { role: 'assistant', content: '' };

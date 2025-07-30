@@ -14,7 +14,7 @@ function createWindow() {
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js')
     },
-    icon: path.join(__dirname, 'resource', 'Text2SQL.png'),
+    icon: path.join(__dirname, 'icon.svg'),
     titleBarStyle: 'hidden',
     frame: false,
     backgroundColor: '#343541'

@@ -98,16 +98,11 @@ body::before {
 .titlebar-drag-region {
     display: flex;
     align-items: center;
-    gap: var(--space-sm);
     padding: 0 var(--space-md);
     flex: 1;
 }
 
-.titlebar-icon {
-    color: var(--color-primary);
-    display: flex;
-    align-items: center;
-}
+/* 标题栏图标已移除 */
 
 .titlebar-title {
     font-size: 13px;
@@ -473,6 +468,8 @@ body::before {
 .message.user .message-content {
     justify-content: flex-end;
     flex-direction: row-reverse;
+    padding-right: var(--space-lg);
+    padding-left: var(--space-2xl);
 }
 
 .message.assistant .message-content {
@@ -520,6 +517,12 @@ body::before {
 .avatar:hover {
     transform: scale(1.1);
     box-shadow: 0 0 30px rgba(0, 212, 255, 0.6);
+}
+
+.avatar svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
 }
 
 .message-text {
@@ -607,7 +610,7 @@ body::before {
 
 .input-container {
     border-top: 1px solid var(--glass-border);
-    padding: var(--space-xl);
+    padding: var(--space-lg) var(--space-xl) var(--space-2xl);
     background: var(--glass-bg);
     backdrop-filter: blur(20px);
     position: relative;
@@ -625,7 +628,7 @@ body::before {
 }
 
 .input-wrapper {
-    max-width: 900px;
+    max-width: 800px;
     margin: 0 auto;
     position: relative;
     display: flex;
@@ -746,17 +749,7 @@ body::before {
     }
 }
 
-.input-info {
-    text-align: center;
-    margin-top: var(--space-md);
-    font-size: 12px;
-    color: var(--text-tertiary);
-    transition: color var(--duration-normal) var(--easing-smooth);
-}
-
-.input-wrapper:focus-within + .input-info {
-    color: var(--text-secondary);
-}
+/* 输入信息提示已移除 */
 
 .loading-indicator {
     display: inline-block;
@@ -1314,7 +1307,7 @@ body::before {
     }
     
     .input-container {
-        padding: var(--space-md);
+        padding: var(--space-sm) var(--space-md) var(--space-lg);
     }
     
     .input-wrapper {
@@ -1454,9 +1447,13 @@ body::before {
         transition-duration: 0.01ms !important;
     }
     
-    .thinking-indicator,
     .loading-indicator {
         animation: none;
+    }
+    
+    /* 保持thinking-indicator的旋转动画，因为它是重要的状态指示 */
+    .thinking-indicator {
+        animation: optimizedSpin 1s linear infinite;
     }
     
     .animate-glow,
@@ -2060,5 +2057,298 @@ button,
     :root {
         --text-secondary: rgba(255, 255, 255, 0.9);
         --text-tertiary: rgba(255, 255, 255, 0.8);
+    }
+}/* ===
+== 数据库连接功能样式 ===== */
+
+/* 数据库连接按钮 */
+.db-connect-btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-md);
+    width: 100%;
+    padding: var(--space-md) var(--space-lg);
+    margin-bottom: var(--space-md);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--duration-normal) var(--easing-smooth);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    position: relative;
+    overflow: hidden;
+}
+
+.db-connect-btn:hover {
+    background: var(--glass-hover);
+    color: var(--text-primary);
+    transform: translateX(4px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.db-connect-btn.connected {
+    background: linear-gradient(135deg, var(--color-success) 0%, #40c057 100%);
+    color: var(--text-primary);
+    border-color: var(--color-success);
+}
+
+.db-connect-btn.connected:hover {
+    background: linear-gradient(135deg, #40c057 0%, #37b24d 100%);
+}
+
+/* 模态框样式 */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.modal-content {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(20px);
+    box-shadow: var(--shadow-card);
+    width: 90%;
+    max-width: 500px;
+    max-height: 80vh;
+    overflow: hidden;
+    transform: scale(0.9) translateY(20px);
+    transition: transform var(--duration-normal) var(--easing-bounce);
+}
+
+.modal-overlay.active .modal-content {
+    transform: scale(1) translateY(0);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-lg) var(--space-xl);
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.modal-header h3 {
+    color: var(--text-primary);
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    padding: var(--space-xs);
+    border-radius: var(--radius-sm);
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.modal-close:hover {
+    color: var(--text-primary);
+    background: var(--glass-hover);
+}
+
+.modal-body {
+    padding: var(--space-xl);
+}
+
+/* 表单样式 */
+.form-group {
+    margin-bottom: var(--space-lg);
+}
+
+.form-group label {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: var(--space-sm);
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    padding: var(--space-md);
+    font-size: 14px;
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2);
+}
+
+.form-group input::placeholder {
+    color: var(--text-tertiary);
+}
+
+/* 测试连接按钮 */
+.test-btn {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    padding: var(--space-sm) var(--space-md);
+    font-size: 12px;
+    cursor: pointer;
+    margin-top: var(--space-sm);
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.test-btn:hover {
+    background: var(--glass-hover);
+    color: var(--text-primary);
+}
+
+.test-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.test-btn.testing {
+    background: linear-gradient(135deg, var(--color-warning) 0%, #fab005 100%);
+    color: var(--text-primary);
+}
+
+.test-btn.success {
+    background: linear-gradient(135deg, var(--color-success) 0%, #40c057 100%);
+    color: var(--text-primary);
+}
+
+.test-btn.error {
+    background: linear-gradient(135deg, var(--color-error) 0%, #e03131 100%);
+    color: var(--text-primary);
+}
+
+/* 表单操作按钮 */
+.form-actions {
+    display: flex;
+    gap: var(--space-md);
+    justify-content: flex-end;
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--glass-border);
+}
+
+.cancel-btn,
+.confirm-btn {
+    padding: var(--space-md) var(--space-lg);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--duration-normal) var(--easing-smooth);
+    border: none;
+}
+
+.cancel-btn {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    color: var(--text-secondary);
+}
+
+.cancel-btn:hover {
+    background: var(--glass-hover);
+    color: var(--text-primary);
+}
+
+.confirm-btn {
+    background: linear-gradient(135deg, var(--color-primary) 0%, #0099cc 100%);
+    color: var(--text-primary);
+}
+
+.confirm-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #00b8e6 0%, #0088bb 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 212, 255, 0.3);
+}
+
+.confirm-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* 数据库状态指示器 */
+.db-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-md);
+    font-size: 12px;
+}
+
+.db-status.connected {
+    border-color: var(--color-success);
+    background: rgba(81, 207, 102, 0.1);
+    color: var(--color-success);
+}
+
+.db-status.disconnected {
+    border-color: var(--color-error);
+    background: rgba(255, 107, 107, 0.1);
+    color: var(--color-error);
+}
+
+.db-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: currentColor;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .modal-content {
+        width: 95%;
+        margin: var(--space-md);
+    }
+    
+    .modal-header,
+    .modal-body {
+        padding: var(--space-lg);
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .cancel-btn,
+    .confirm-btn {
+        width: 100%;
     }
 }
