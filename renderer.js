@@ -5,23 +5,46 @@ let currentMessages = [];
 let isStreaming = false;
 let currentAbortController = null;
 
+// 停止生成功能
+function stopGeneration() {
+    if (currentAbortController) {
+        currentAbortController.abort();
+        isStreaming = false;
+        updateInputState();
+        showToast('已停止生成', 'info', 2000);
+    }
+}
+
 // Toast 提示功能
 function showToast(message, type = 'warning', duration = 3000) {
     const toastContainer = document.getElementById('toastContainer');
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    
-    toast.innerHTML = `
-        <svg class="toast-icon ${type}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+    let iconSvg = '';
+    if (type === 'warning') {
+        iconSvg = `
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
             <line x1="12" y1="9" x2="12" y2="13"></line>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        `;
+    } else if (type === 'info') {
+        iconSvg = `
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        `;
+    }
+
+    toast.innerHTML = `
+        <svg class="toast-icon ${type}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            ${iconSvg}
         </svg>
         <span class="toast-message">${message}</span>
     `;
-    
+
     toastContainer.appendChild(toast);
-    
+
     // 自动移除
     setTimeout(() => {
         toast.classList.add('removing');
@@ -39,7 +62,7 @@ const chatList = document.getElementById('chatList');
 const welcomeMessage = document.getElementById('welcomeMessage');
 
 marked.setOptions({
-    highlight: function(code, lang) {
+    highlight: function (code, lang) {
         if (lang && hljs.getLanguage(lang)) {
             return hljs.highlight(code, { language: lang }).value;
         }
@@ -48,33 +71,58 @@ marked.setOptions({
     breaks: true
 });
 
-async function init() {
+function init() {
     // 先设置空状态，不自动加载对话
     setEmptyState();
-    
+
     // 加载对话列表但不自动选择
-    await loadChatListWithoutAutoSelect();
-    
+    loadChatListWithoutAutoSelect();
+
+    // 使用事件委托处理思考内容的点击事件
+    chatContainer.addEventListener('click', (e) => {
+        const thinkingToggle = e.target.closest('.thinking-toggle');
+        if (thinkingToggle) {
+            e.preventDefault();
+            e.stopPropagation();
+            const thinkingContainer = thinkingToggle.closest('.thinking-container');
+            if (thinkingContainer) {
+                thinkingContainer.classList.toggle('expanded');
+            }
+        }
+    });
+
     messageInput.addEventListener('input', () => {
         adjustTextareaHeight();
         updateInputState();
     });
-    
+
     messageInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && currentChatId && !messageInput.disabled) {
             e.preventDefault();
+            if (isStreaming) {
+                stopGeneration();
+            } else {
+                sendMessage();
+            }
+        }
+    });
+
+
+    sendBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isStreaming) {
+            stopGeneration();
+        } else {
             sendMessage();
         }
     });
-    
-    
-    sendBtn.addEventListener('click', sendMessage);
-    newChatBtn.addEventListener('click', async () => await createNewChat());
-    
+    newChatBtn.addEventListener('click', () => createNewChat());
+
     if (window.electronAPI) {
-        window.electronAPI.onNewChat(async () => await createNewChat());
-        window.electronAPI.onExportChat(async () => await exportCurrentChat());
-        
+        window.electronAPI.onNewChat(() => createNewChat());
+        window.electronAPI.onExportChat(() => exportCurrentChat());
+
         // 监听窗口恢复事件
         window.electronAPI.onWindowRestored(() => {
             // 重新更新输入框状态
@@ -95,10 +143,10 @@ function updateInputState() {
         console.error('输入框元素未找到');
         return;
     }
-    
+
     const hasChat = currentChatId !== null && currentChatId !== undefined;
     const hasContent = messageInput.value && messageInput.value.trim().length > 0;
-    
+
     if (!hasChat) {
         // 没有对话时，禁用输入框
         messageInput.disabled = true;
@@ -109,17 +157,37 @@ function updateInputState() {
         // 有对话时，启用输入框
         messageInput.disabled = false;
         messageInput.placeholder = '输入消息...';
-        sendBtn.disabled = !hasContent || isStreaming;
+
+        if (isStreaming) {
+            // 正在生成时，显示停止按钮
+            sendBtn.disabled = false;
+            sendBtn.classList.add('stop-mode');
+            sendBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="6" width="12" height="12"></rect>
+                </svg>
+            `;
+        } else {
+            // 未生成时，显示发送按钮
+            sendBtn.disabled = !hasContent;
+            sendBtn.classList.remove('stop-mode');
+            sendBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            `;
+        }
     }
 }
 
 function setEmptyState() {
     currentChatId = null;
     currentMessages = [];
-    
+
     // 清空聊天容器
     chatContainer.innerHTML = '';
-    
+
     // 显示空状态提示
     const emptyMessage = document.createElement('div');
     emptyMessage.className = 'empty-chat-message';
@@ -128,56 +196,52 @@ function setEmptyState() {
         <p>请点击"新建对话"按钮开始聊天</p>
     `;
     chatContainer.appendChild(emptyMessage);
-    
+
     // 隐藏欢迎消息（因为我们有自定义的空状态消息）
     welcomeMessage.style.display = 'none';
-    
+
     // 更新输入框状态
     updateInputState();
 }
 
-async function createNewChat() {
+function createNewChat() {
     // 如果正在生成内容，阻止新建
     if (isStreaming) {
         showToast('正在生成内容，请稍后再新建对话');
         return;
     }
-    
+
     const newChatId = Date.now().toString();
     currentChatId = newChatId;
     currentMessages = [];
     chatContainer.innerHTML = '';
     welcomeMessage.style.display = 'block';
-    
+
     const chatItem = {
         id: currentChatId,
         title: '新对话',
         messages: [],
         createdAt: new Date().toISOString()
     };
-    
-    if (window.FileStorage) {
-        FileStorage.saveChat(chatItem);
-    } else {
-        ChatStorage.saveChat(chatItem);
-    }
-    
+
+    ChatStorage.saveChat(chatItem);
+
     // 先更新输入框状态
     updateInputState();
-    
+
     // 然后加载对话列表
-    await loadChatList();
-    
+    loadChatList();
+
     // 简单地聚焦输入框
     setTimeout(() => {
         messageInput.focus();
     }, 100);
 }
 
-async function loadChatListWithoutAutoSelect() {
-    const chats = window.FileStorage ? await FileStorage.getAllChats() : ChatStorage.getAllChats();
+function loadChatListWithoutAutoSelect() {
+    const chats = ChatStorage.getAllChats();
     chatList.innerHTML = '';
-    
+
     if (chats.length === 0) {
         // 显示空状态
         const emptyState = document.createElement('div');
@@ -189,7 +253,7 @@ async function loadChatListWithoutAutoSelect() {
             const chatItem = createChatListItem(chat);
             chatList.appendChild(chatItem);
         });
-        
+
         // 高亮当前选中的对话
         if (currentChatId) {
             const activeItem = chatList.querySelector(`[data-chat-id="${currentChatId}"]`);
@@ -200,17 +264,17 @@ async function loadChatListWithoutAutoSelect() {
     }
 }
 
-async function loadChatList() {
-    const chats = window.FileStorage ? await FileStorage.getAllChats() : ChatStorage.getAllChats();
+function loadChatList() {
+    const chats = ChatStorage.getAllChats();
     chatList.innerHTML = '';
-    
+
     if (chats.length === 0) {
         // 显示空状态
         const emptyState = document.createElement('div');
         emptyState.className = 'empty-state';
         emptyState.textContent = '暂无对话';
         chatList.appendChild(emptyState);
-        
+
         // 只有当前没有选中的对话时才设置空状态
         if (!currentChatId) {
             setEmptyState();
@@ -220,7 +284,7 @@ async function loadChatList() {
             const chatItem = createChatListItem(chat);
             chatList.appendChild(chatItem);
         });
-        
+
         // 高亮当前选中的对话
         if (currentChatId) {
             const activeItem = chatList.querySelector(`[data-chat-id="${currentChatId}"]`);
@@ -228,7 +292,7 @@ async function loadChatList() {
                 activeItem.classList.add('active');
             }
         }
-        
+
         // 移除自动选择第一个对话的逻辑
         // 用户需要手动点击对话才会加载
     }
@@ -238,11 +302,11 @@ function createChatListItem(chat) {
     const div = document.createElement('div');
     div.className = 'chat-item';
     div.dataset.chatId = chat.id;
-    
-    const title = chat.messages.length > 0 
-        ? chat.messages[0].content.substring(0, 30) + '...' 
+
+    const title = chat.messages.length > 0
+        ? chat.messages[0].content.substring(0, 30) + '...'
         : chat.title;
-    
+
     div.innerHTML = `
         <span class="chat-title">${title}</span>
         <div class="chat-actions">
@@ -261,58 +325,58 @@ function createChatListItem(chat) {
             </button>
         </div>
     `;
-    
+
     // 处理点击事件
     const deleteBtn = div.querySelector('.delete-btn');
     const confirmBtn = div.querySelector('.confirm-delete-btn');
-    
+
     deleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         showDeleteConfirmation(chat.id);
     });
-    
-    confirmBtn.addEventListener('click', async (e) => {
+
+    confirmBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        await executeDelete(chat.id);
+        executeDelete(chat.id);
     });
-    
-    div.addEventListener('click', async (e) => {
+
+    div.addEventListener('click', (e) => {
         if (!e.target.closest('.chat-actions')) {
-            await selectChat(chat.id);
+            selectChat(chat.id);
         }
     });
-    
+
     if (chat.id === currentChatId) {
         div.classList.add('active');
     }
-    
+
     return div;
 }
 
-async function selectChat(chatId) {
+function selectChat(chatId) {
     // 如果正在生成内容，阻止切换
     if (isStreaming) {
         showToast('正在生成内容，请稍后再切换对话');
         return;
     }
-    
-    const chat = window.FileStorage ? await FileStorage.getChat(chatId) : ChatStorage.getChat(chatId);
+
+    const chat = ChatStorage.getChat(chatId);
     if (!chat) return;
-    
+
     currentChatId = chatId;
     currentMessages = chat.messages;
-    
+
     // 更新对话列表的选中状态
     document.querySelectorAll('.chat-item').forEach(item => {
         item.classList.toggle('active', item.dataset.chatId === chatId);
     });
-    
+
     // 渲染消息
     renderMessages();
-    
+
     // 更新输入框状态
     updateInputState();
-    
+
     // 聚焦输入框
     setTimeout(() => {
         messageInput.focus();
@@ -329,7 +393,7 @@ function showDeleteConfirmation(chatId) {
         if (confirmBtn) confirmBtn.style.display = 'none';
         item.classList.remove('confirming-delete');
     });
-    
+
     // 显示当前项的确认按钮
     const chatItem = document.querySelector(`[data-chat-id="${chatId}"]`);
     if (chatItem) {
@@ -338,7 +402,7 @@ function showDeleteConfirmation(chatId) {
         if (deleteBtn) deleteBtn.style.display = 'none';
         if (confirmBtn) confirmBtn.style.display = 'block';
         chatItem.classList.add('confirming-delete');
-        
+
         // 3秒后自动取消确认状态
         setTimeout(() => {
             if (deleteBtn && confirmBtn && chatItem.classList.contains('confirming-delete')) {
@@ -351,26 +415,22 @@ function showDeleteConfirmation(chatId) {
 }
 
 // 执行删除操作
-async function executeDelete(chatId) {
-    if (window.FileStorage) {
-        await FileStorage.deleteChat(chatId);
-    } else {
-        ChatStorage.deleteChat(chatId);
-    }
-    
+function executeDelete(chatId) {
+    ChatStorage.deleteChat(chatId);
+
     if (chatId === currentChatId) {
-        const chats = window.FileStorage ? await FileStorage.getAllChats() : ChatStorage.getAllChats();
+        const chats = ChatStorage.getAllChats();
         if (chats.length > 0) {
             // 选择第一个对话
-            await selectChat(chats[0].id);
+            selectChat(chats[0].id);
         } else {
             // 清空当前状态而不是创建新对话
             setEmptyState();
         }
     }
-    
+
     // 重新加载对话列表
-    await loadChatList();
+    loadChatList();
 }
 
 // 保留原函数以兼容可能的外部调用
@@ -381,11 +441,11 @@ function deleteChat(chatId) {
 function renderMessages() {
     chatContainer.innerHTML = '';
     welcomeMessage.style.display = currentMessages.length === 0 ? 'block' : 'none';
-    
+
     currentMessages.forEach(msg => {
         addMessageToUI(msg.role, msg.content, false);
     });
-    
+
     chatContainer.scrollTop = chatContainer.scrollHeight;
 }
 
@@ -394,14 +454,14 @@ function renderMessages() {
 function processThinkingContent(messageElement, content) {
     const thinkRegex = /<(?:think|thinking)>([\s\S]*?)<!-- duration: ([\d.]+)s -->[\s\S]*?<\/(?:think|thinking)>/;
     const match = content.match(thinkRegex);
-    
+
     messageElement.innerHTML = '';
-    
+
     if (match) {
         const thinkingContent = match[1].trim();
         const duration = match[2];
         const resultContent = content.replace(match[0], '').trim();
-        
+
         // 创建思考容器
         const thinkingDiv = document.createElement('div');
         thinkingDiv.className = 'thinking-container';
@@ -417,13 +477,11 @@ function processThinkingContent(messageElement, content) {
             </button>
             <div class="thinking-content">${marked.parse(thinkingContent)}</div>
         `;
-        
-        thinkingDiv.querySelector('.thinking-toggle').addEventListener('click', () => {
-            thinkingDiv.classList.toggle('expanded');
-        });
-        
+
+        // 事件委托已经处理了点击事件，不需要单独绑定
+
         messageElement.appendChild(thinkingDiv);
-        
+
         // 添加结果内容
         if (resultContent) {
             const resultDiv = document.createElement('div');
@@ -435,11 +493,11 @@ function processThinkingContent(messageElement, content) {
         // 没有duration标记的旧格式，兼容处理
         const fallbackRegex = /<(?:think|thinking)>([\s\S]*?)<\/(?:think|thinking)>/;
         const fallbackMatch = content.match(fallbackRegex);
-        
+
         if (fallbackMatch) {
             const thinkingContent = fallbackMatch[1].trim();
             const resultContent = content.replace(fallbackMatch[0], '').trim();
-            
+
             const thinkingDiv = document.createElement('div');
             thinkingDiv.className = 'thinking-container';
             thinkingDiv.innerHTML = `
@@ -454,13 +512,11 @@ function processThinkingContent(messageElement, content) {
                 </button>
                 <div class="thinking-content">${marked.parse(thinkingContent)}</div>
             `;
-            
-            thinkingDiv.querySelector('.thinking-toggle').addEventListener('click', () => {
-                thinkingDiv.classList.toggle('expanded');
-            });
-            
+
+            // 事件委托已经处理了点击事件，不需要单独绑定
+
             messageElement.appendChild(thinkingDiv);
-            
+
             if (resultContent) {
                 const resultDiv = document.createElement('div');
                 resultDiv.className = 'message-result';
@@ -478,7 +534,7 @@ function processThinkingContent(messageElement, content) {
 function createThinkingElement(thinkingContent) {
     const thinkingDiv = document.createElement('div');
     thinkingDiv.className = 'thinking-container';
-    
+
     const toggleBtn = document.createElement('button');
     toggleBtn.className = 'thinking-toggle';
     toggleBtn.innerHTML = `
@@ -490,37 +546,35 @@ function createThinkingElement(thinkingContent) {
             <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
     `;
-    
+
     const contentDiv = document.createElement('div');
     contentDiv.className = 'thinking-content';
     contentDiv.innerHTML = marked.parse(thinkingContent);
-    
-    toggleBtn.addEventListener('click', () => {
-        thinkingDiv.classList.toggle('expanded');
-    });
-    
+
+    // 事件委托已经处理了点击事件，不需要单独绑定
+
     thinkingDiv.appendChild(toggleBtn);
     thinkingDiv.appendChild(contentDiv);
-    
+
     return thinkingDiv;
 }
 
 function addMessageToUI(role, content, isStreaming = false) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${role}`;
-    
+
     const avatar = role === 'user' ? '用户' : 'AI';
     const avatarClass = role === 'user' ? 'user' : 'assistant';
-    
+
     messageDiv.innerHTML = `
         <div class="message-content">
             <div class="avatar ${avatarClass}">${avatar.charAt(0)}</div>
             <div class="message-text"></div>
         </div>
     `;
-    
+
     const messageText = messageDiv.querySelector('.message-text');
-    
+
     if (role === 'assistant' && !isStreaming) {
         // 处理历史消息中的思考内容
         processThinkingContent(messageText, content);
@@ -528,30 +582,36 @@ function addMessageToUI(role, content, isStreaming = false) {
         // 用户消息或流式响应中
         messageText.textContent = content;
     }
-    
+
     chatContainer.appendChild(messageDiv);
     welcomeMessage.style.display = 'none';
-    
+
     return messageText;
 }
 
 async function sendMessage() {
     const message = messageInput.value.trim();
     if (!message || isStreaming || !currentChatId) return;
-    
+
     isStreaming = true;
     sendBtn.disabled = true;
     messageInput.value = '';
     adjustTextareaHeight();
-    
+
+    // 创建 AbortController
+    currentAbortController = new AbortController();
+
     const chatIdAtStart = currentChatId;
-    
+
+    // 更新输入框状态，显示停止按钮
+    updateInputState();
+
     currentMessages.push({ role: 'user', content: message });
     addMessageToUI('user', message);
-    
+
     const assistantMessage = { role: 'assistant', content: '' };
     currentMessages.push(assistantMessage);
-    
+
     // 创建助手消息UI - 使用新的方法来处理流式响应
     const messageDiv = document.createElement('div');
     messageDiv.className = 'message assistant';
@@ -565,13 +625,13 @@ async function sendMessage() {
     `;
     chatContainer.appendChild(messageDiv);
     welcomeMessage.style.display = 'none';
-    
+
     const messageText = messageDiv.querySelector('.message-text');
-    
+
     try {
         const response = await fetch(API_URL, {
             method: 'POST',
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
@@ -580,57 +640,58 @@ async function sendMessage() {
                 stream: true,
                 temperature: 0.7,
                 max_tokens: 2000
-            })
+            }),
+            signal: currentAbortController.signal
         });
-        
+
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
-        
+
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
-        
+
         console.log('=== 开始接收模型响应 ===');
         console.log(`用户消息: ${message}`);
-        
+
         // 状态管理
         let hasThinkTag = false;
         let thinkingStartTime = null;
         let thinkingElement = null;
         let isInThinking = false;
-        
+
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            
+
             // 检查是否仍在同一个对话
             if (currentChatId !== chatIdAtStart) {
                 console.log('对话已切换，中止当前响应');
                 break;
             }
-            
+
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
             buffer = lines.pop();
-            
+
             for (const line of lines) {
                 if (line.startsWith('data: ')) {
                     const data = line.slice(6);
                     if (data === '[DONE]') continue;
-                    
+
                     try {
                         const parsed = JSON.parse(data);
                         const content = parsed.choices?.[0]?.delta?.content;
                         if (content) {
                             assistantMessage.content += content;
-                            
+
                             // 检测思考标签开始
                             if (!hasThinkTag && (assistantMessage.content.includes('<think>') || assistantMessage.content.includes('<thinking>'))) {
                                 hasThinkTag = true;
                                 isInThinking = true;
                                 thinkingStartTime = Date.now();
-                                
+
                                 // 清空loading，显示思考状态
                                 messageText.innerHTML = '';
                                 thinkingElement = document.createElement('div');
@@ -645,19 +706,12 @@ async function sendMessage() {
                                     </button>
                                     <div class="thinking-content"></div>
                                 `;
-                                
-                                // 立即绑定展开/收起事件
-                                const toggleBtn = thinkingElement.querySelector('.thinking-toggle');
-                                toggleBtn.addEventListener('click', () => {
-                                    // 只有在非激活状态下才允许点击
-                                    if (!thinkingElement.classList.contains('thinking-active')) {
-                                        thinkingElement.classList.toggle('expanded');
-                                    }
-                                });
-                                
+
+                                // 事件委托已经处理了点击事件，不需要单独绑定
+
                                 messageText.appendChild(thinkingElement);
                             }
-                            
+
                             // 实时更新思考内容
                             if (hasThinkTag && isInThinking && thinkingElement) {
                                 const thinkTagPattern = /<(?:think|thinking)>([\s\S]*?)$/;
@@ -670,24 +724,24 @@ async function sendMessage() {
                                     }
                                 }
                             }
-                            
+
                             // 检测思考标签结束
                             if (isInThinking && (assistantMessage.content.includes('</think>') || assistantMessage.content.includes('</thinking>'))) {
                                 isInThinking = false;
-                                
+
                                 // 更新思考状态为完成
                                 const duration = ((Date.now() - thinkingStartTime) / 1000).toFixed(1);
-                                
+
                                 // 在内容中嵌入计时信息
                                 const thinkEndTag = assistantMessage.content.includes('</think>') ? '</think>' : '</thinking>';
                                 const insertPos = assistantMessage.content.indexOf(thinkEndTag);
                                 if (insertPos !== -1) {
-                                    assistantMessage.content = 
-                                        assistantMessage.content.slice(0, insertPos) + 
+                                    assistantMessage.content =
+                                        assistantMessage.content.slice(0, insertPos) +
                                         `<!-- duration: ${duration}s -->` +
                                         assistantMessage.content.slice(insertPos);
                                 }
-                                
+
                                 thinkingElement.classList.remove('thinking-active');
                                 thinkingElement.querySelector('.thinking-toggle').innerHTML = `
                                     <svg class="thinking-complete" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -698,19 +752,15 @@ async function sendMessage() {
                                         <polyline points="6 9 12 15 18 9"></polyline>
                                     </svg>
                                 `;
-                                
-                                // 重新绑定点击事件，因为 innerHTML 会移除原有的事件监听器
-                                const newToggleBtn = thinkingElement.querySelector('.thinking-toggle');
-                                newToggleBtn.addEventListener('click', () => {
-                                    thinkingElement.classList.toggle('expanded');
-                                });
-                                
+
+                                // 事件委托已经处理了点击事件，不需要重新绑定
+
                                 // 创建结果区域
                                 const resultDiv = document.createElement('div');
                                 resultDiv.className = 'message-result';
                                 messageText.appendChild(resultDiv);
                             }
-                            
+
                             // 显示结果内容（思考结束后）
                             if (hasThinkTag && !isInThinking) {
                                 const thinkEndMatch = assistantMessage.content.match(/<\/(?:think|thinking)>/);
@@ -723,7 +773,7 @@ async function sendMessage() {
                                     }
                                 }
                             }
-                            
+
                             // 没有思考标签时直接显示
                             if (!hasThinkTag) {
                                 messageText.innerHTML = marked.parse(assistantMessage.content);
@@ -734,18 +784,18 @@ async function sendMessage() {
                     }
                 }
             }
-            
+
             chatContainer.scrollTop = chatContainer.scrollHeight;
         }
-        
+
         console.log('=== 响应接收完成 ===');
-        
+
         // 响应完成后，确保思考内容已更新
         if (hasThinkTag && thinkingElement) {
             const thinkMatch = assistantMessage.content.match(/<(?:think|thinking)>([\s\S]*?)<!-- duration: [\d.]+s -->[\s\S]*?<\/(?:think|thinking)>/);
             if (thinkMatch) {
                 const thinkingContent = thinkMatch[1].trim();
-                
+
                 // 最终更新思考内容（确保完整）
                 const contentDiv = thinkingElement.querySelector('.thinking-content');
                 if (contentDiv) {
@@ -753,7 +803,7 @@ async function sendMessage() {
                 }
             }
         }
-        
+
     } catch (error) {
         // 处理中止请求
         if (error.name === 'AbortError') {
@@ -762,6 +812,13 @@ async function sendMessage() {
             if (currentChatId !== chatIdAtStart) {
                 return;
             }
+            // 添加中断提示
+            if (assistantMessage.content.trim()) {
+                assistantMessage.content += '\n\n[已中断]';
+            } else {
+                assistantMessage.content = '[已中断]';
+            }
+            messageText.innerHTML = marked.parse(assistantMessage.content);
         } else {
             console.error('Error:', error);
             assistantMessage.content = '抱歉，发生了错误: ' + error.message;
@@ -769,15 +826,15 @@ async function sendMessage() {
         }
     } finally {
         // 生成完成
-        
+
         // 生成完成后保存对话（无论是否切换）
-        const chat = window.FileStorage ? await FileStorage.getChat(chatIdAtStart) : ChatStorage.getChat(chatIdAtStart);
+        const chat = ChatStorage.getChat(chatIdAtStart);
         if (chat) {
             // 更新对话消息
             const messagesCopy = [...currentMessages];
             if (chatIdAtStart !== currentChatId) {
                 // 如果已切换对话，从保存的聊天中获取正确的消息列表
-                const savedChat = window.FileStorage ? await FileStorage.getChat(chatIdAtStart) : ChatStorage.getChat(chatIdAtStart);
+                const savedChat = ChatStorage.getChat(chatIdAtStart);
                 if (savedChat) {
                     // 找到对应的助手消息并更新
                     const lastMessage = savedChat.messages[savedChat.messages.length - 1];
@@ -789,21 +846,17 @@ async function sendMessage() {
             } else {
                 chat.messages = messagesCopy;
             }
-            
-            if (window.FileStorage) {
-                await FileStorage.saveChat(chat);
-            } else {
-                ChatStorage.saveChat(chat);
-            }
-            
+
+            ChatStorage.saveChat(chat);
+
             // 如果当前对话，更新UI
             if (currentChatId === chatIdAtStart) {
                 isStreaming = false;
                 updateInputState();
-                await loadChatList();
+                loadChatList();
             }
         }
-        
+
         // 清除 abort controller
         if (currentChatId === chatIdAtStart && currentAbortController) {
             currentAbortController = null;
@@ -811,24 +864,24 @@ async function sendMessage() {
     }
 }
 
-async function exportCurrentChat() {
+function exportCurrentChat() {
     if (!currentChatId || currentMessages.length === 0) {
         alert('没有可导出的对话');
         return;
     }
-    
-    const chat = window.FileStorage ? await FileStorage.getChat(currentChatId) : ChatStorage.getChat(currentChatId);
+
+    const chat = ChatStorage.getChat(currentChatId);
     if (!chat) return;
-    
-    const content = window.FileStorage ? FileStorage.exportChatAsMarkdown(chat) : ChatStorage.exportChatAsMarkdown(chat);
+
+    const content = ChatStorage.exportChatAsMarkdown(chat);
     const blob = new Blob([content], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
-    
+
     const a = document.createElement('a');
     a.href = url;
     a.download = `chat-${currentChatId}.md`;
     a.click();
-    
+
     URL.revokeObjectURL(url);
 }
 
