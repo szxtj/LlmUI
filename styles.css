@@ -610,7 +610,7 @@ body::before {
 
 .input-container {
     border-top: 1px solid var(--glass-border);
-    padding: var(--space-lg) var(--space-xl) var(--space-2xl);
+    padding: var(--space-xl) var(--space-xl) var(--space-2xl);
     background: var(--glass-bg);
     backdrop-filter: blur(20px);
     position: relative;
@@ -693,6 +693,41 @@ body::before {
     box-shadow: var(--shadow-button);
     position: relative;
     overflow: hidden;
+}
+
+/* 数据库连接图标按钮 */
+.db-icon-btn {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-full);
+    color: var(--text-secondary);
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--duration-normal) var(--easing-smooth);
+    margin-right: var(--space-sm);
+    position: relative;
+    overflow: hidden;
+}
+
+.db-icon-btn:hover {
+    background: rgba(0, 212, 255, 0.1);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    transform: scale(1.05);
+}
+
+.db-icon-btn:active {
+    transform: scale(0.95);
+}
+
+.db-icon-btn.connected {
+    background: rgba(81, 207, 102, 0.1);
+    border-color: var(--color-success);
+    color: var(--color-success);
 }
 
 .send-btn::before {
@@ -1065,8 +1100,11 @@ body::before {
 .toast-container {
     position: fixed;
     top: var(--space-xl);
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     z-index: 1000;
     pointer-events: none;
 }
@@ -1145,26 +1183,26 @@ body::before {
 @keyframes toastSlideIn {
     0% {
         opacity: 0;
-        transform: translateX(-50%) translateY(-30px) scale(0.9);
+        transform: translateY(-30px) scale(0.9);
     }
     60% {
         opacity: 1;
-        transform: translateX(-50%) translateY(5px) scale(1.02);
+        transform: translateY(5px) scale(1.02);
     }
     100% {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translateY(0) scale(1);
     }
 }
 
 @keyframes toastSlideOut {
     0% {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translateY(0) scale(1);
     }
     100% {
         opacity: 0;
-        transform: translateX(-50%) translateY(-30px) scale(0.9);
+        transform: translateY(-30px) scale(0.9);
     }
 }
 
@@ -1325,6 +1363,11 @@ body::before {
         height: 40px;
     }
     
+    .db-icon-btn {
+        width: 32px;
+        height: 32px;
+    }
+    
     .welcome-message h1 {
         font-size: 28px;
     }
@@ -1377,6 +1420,12 @@ body::before {
     .send-btn {
         width: 36px;
         height: 36px;
+    }
+    
+    .db-icon-btn {
+        width: 30px;
+        height: 30px;
+        margin-right: var(--space-xs);
     }
     
     .welcome-message {
@@ -2061,44 +2110,6 @@ button,
 }/* ===
 == 数据库连接功能样式 ===== */
 
-/* 数据库连接按钮 */
-.db-connect-btn {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: var(--space-md);
-    width: 100%;
-    padding: var(--space-md) var(--space-lg);
-    margin-bottom: var(--space-md);
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-md);
-    color: var(--text-secondary);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--duration-normal) var(--easing-smooth);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    position: relative;
-    overflow: hidden;
-}
-
-.db-connect-btn:hover {
-    background: var(--glass-hover);
-    color: var(--text-primary);
-    transform: translateX(4px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-.db-connect-btn.connected {
-    background: linear-gradient(135deg, var(--color-success) 0%, #40c057 100%);
-    color: var(--text-primary);
-    border-color: var(--color-success);
-}
-
-.db-connect-btn.connected:hover {
-    background: linear-gradient(135deg, #40c057 0%, #37b24d 100%);
-}
 
 /* 模态框样式 */
 .modal-overlay {
@@ -2173,11 +2184,24 @@ button,
 
 .modal-body {
     padding: var(--space-xl);
+    overflow-y: auto;
+    max-height: calc(80vh - 120px);
 }
 
 /* 表单样式 */
 .form-group {
     margin-bottom: var(--space-lg);
+}
+
+/* 隐藏数字输入框的上下调节器 */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
 }
 
 .form-group label {

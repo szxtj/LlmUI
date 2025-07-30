@@ -689,7 +689,7 @@ async function sendMessage() {
     messageDiv.className = 'message assistant';
     messageDiv.innerHTML = `
         <div class="message-content">
-            <div class="avatar assistant">A</div>
+            <div class="avatar assistant">AI</div>
             <div class="message-text">
                 <span class="loading-indicator"></span>
             </div>
