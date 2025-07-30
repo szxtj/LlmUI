@@ -2343,18 +2343,6 @@ input[type="number"] {
     color: var(--text-tertiary);
 }
 
-/* 修复select和option的样式 */
-.form-group select {
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    background-color: rgba(26, 26, 46, 0.95) !important;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg width='14' height='8' viewBox='0 0 14 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M1 1L7 7L13 1' stroke='%2300d4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
-    background-repeat: no-repeat;
-    background-position: right var(--space-md) center;
-    padding-right: calc(var(--space-md) * 3);
-    cursor: pointer;
-}
 
 /* 自定义下拉选择器样式 */
 .custom-select-wrapper {
@@ -2469,84 +2457,37 @@ input[type="number"] {
     background: rgba(255, 255, 255, 0.3);
 }
 
-/* 使用属性选择器增加优先级 */
-select[id="dbName"] {
-    width: 100%;
-    background-color: rgba(26, 26, 46, 0.95) !important;
-    background-image: none !important;
+/* 全局错误震动动画 */
+@keyframes shakeError {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-3px); }
+    20%, 40%, 60%, 80% { transform: translateX(3px); }
 }
 
-select[id="dbName"]:focus {
-    background-color: rgba(26, 26, 46, 0.98) !important;
+/* 错误状态样式 */
+.error-shake {
+    animation: shakeError 0.3s ease-in-out;
+    border-color: var(--color-error) !important;
 }
 
-/* Windows系统下的选项样式 */
-select[id="dbName"] option {
-    background-color: #1a1a2e !important;
-    color: #ffffff !important;
-    padding: 10px !important;
+/* 输入框错误状态 */
+.form-group input.error {
+    border-color: var(--color-error);
 }
 
-select[id="dbName"] option:hover,
-select[id="dbName"] option:checked,
-select[id="dbName"] option:focus {
-    background: linear-gradient(to right, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.1)) !important;
-    color: #00d4ff !important;
+/* 禁用状态的自定义下拉框 */
+.custom-select.disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
-/* 修复下拉列表在Webkit浏览器中的样式 */
-.form-group select::-webkit-scrollbar {
-    width: 6px;
-}
-
-.form-group select::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.form-group select::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 3px;
-}
-
-/* 修复Firefox中的下拉列表样式 */
-@-moz-document url-prefix() {
-    select[id="dbName"] {
-        background-color: rgba(26, 26, 46, 0.95) !important;
-    }
-    
-    select[id="dbName"] option {
-        background-color: #1a1a2e !important;
-        color: #ffffff !important;
-    }
-
-    select[id="dbName"] option:hover,
-    select[id="dbName"] option:checked {
-        background-color: #2d2d4e !important;
-        color: #00d4ff !important;
-    }
-}
-
-/* Chrome/Edge 下拉框样式 */
-@media screen and (-webkit-min-device-pixel-ratio:0) {
-    select[id="dbName"] {
-        background-color: rgba(26, 26, 46, 0.95) !important;
-    }
-}
-
-/* 为select元素设置聚焦样式 */
-.form-group select optgroup {
+.custom-select.disabled .custom-select-trigger {
+    cursor: not-allowed;
     background: var(--glass-bg);
-    color: var(--text-secondary);
-    font-style: normal;
-    font-weight: 600;
-    border-top: 1px solid var(--glass-border);
-    border-bottom: 1px solid var(--glass-border);
 }
 
-/* 确保禁用的选项显示正确 */
-.form-group select option:disabled {
-    color: var(--text-tertiary);
-    opacity: 0.5;
+.custom-select.disabled:hover .custom-select-trigger {
+    background: var(--glass-bg);
 }
 
 /* 测试连接按钮 */

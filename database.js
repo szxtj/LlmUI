@@ -105,7 +105,10 @@ class DatabaseManager {
         // 输入框变化时重置状态
         const inputs = ['dbHost', 'dbPort', 'dbUser', 'dbPassword'];
         inputs.forEach(id => {
-            document.getElementById(id).addEventListener('input', () => {
+            const input = document.getElementById(id);
+            input.addEventListener('input', () => {
+                // 清除错误状态
+                input.classList.remove('error');
                 this.resetConnectionState();
             });
         });
@@ -113,6 +116,21 @@ class DatabaseManager {
         // 自定义下拉框事件
         customSelectTrigger.addEventListener('click', (e) => {
             e.stopPropagation();
+            
+            // 检查是否已测试连接
+            const testBtn = document.getElementById('testConnection');
+            if (!testBtn.classList.contains('success')) {
+                // 未测试连接，显示震动效果
+                customSelect.classList.add('error-shake');
+                
+                // 移除震动类以便下次可以再次触发
+                setTimeout(() => {
+                    customSelect.classList.remove('error-shake');
+                }, 300);
+                
+                return;
+            }
+            
             customSelect.classList.toggle('open');
         });
         
@@ -179,6 +197,10 @@ class DatabaseManager {
         dbNameSelect.innerHTML = '<option value="">请先连接服务器</option>';
         dbSelectText.textContent = '请先连接服务器';
         customOptions.innerHTML = '';
+        
+        // 禁用自定义下拉框
+        const customSelect = document.getElementById('customDbSelect');
+        if (customSelect) customSelect.classList.add('disabled');
 
         // 重置按钮状态
         testBtn.textContent = '测试连接';
@@ -193,14 +215,17 @@ class DatabaseManager {
 
         testBtn.textContent = '测试连接';
         testBtn.className = 'test-btn';
+        testBtn.disabled = false;  // 确保按钮可用
         confirmBtn.disabled = true;
         dbNameSelect.innerHTML = '<option value="">请先连接服务器</option>';
         
         // 重置自定义下拉框
         const dbSelectText = document.getElementById('dbSelectText');
         const customOptions = document.getElementById('dbOptions');
+        const customSelect = document.getElementById('customDbSelect');
         if (dbSelectText) dbSelectText.textContent = '请先连接服务器';
         if (customOptions) customOptions.innerHTML = '';
+        if (customSelect) customSelect.classList.add('disabled');
     }
 
     async testConnection() {
@@ -211,8 +236,29 @@ class DatabaseManager {
         const connectionData = this.getFormData();
 
         // 验证必填字段
-        if (!connectionData.host || !connectionData.user) {
-            showToast('请填写主机地址和用户名', 'warning');
+        const requiredFields = [
+            { id: 'dbHost', value: connectionData.host, message: '主机地址' },
+            { id: 'dbUser', value: connectionData.user, message: '用户名' }
+        ];
+        
+        let hasError = false;
+        requiredFields.forEach(field => {
+            const input = document.getElementById(field.id);
+            if (!field.value) {
+                input.classList.add('error', 'error-shake');
+                hasError = true;
+                
+                // 移除错误类以便下次可以再次触发
+                setTimeout(() => {
+                    input.classList.remove('error-shake');
+                }, 300);
+            } else {
+                input.classList.remove('error');
+            }
+        });
+        
+        if (hasError) {
+            showToast('请填写必要的连接信息', 'warning');
             return;
         }
 
@@ -236,8 +282,12 @@ class DatabaseManager {
                 // 清空自定义选项
                 const customOptions = document.getElementById('dbOptions');
                 const dbSelectText = document.getElementById('dbSelectText');
+                const customSelect = document.getElementById('customDbSelect');
                 customOptions.innerHTML = '';
                 dbSelectText.textContent = '请选择数据库';
+                
+                // 启用自定义下拉框
+                customSelect.classList.remove('disabled');
                 
                 result.databases.forEach(db => {
                     // 原生select选项
