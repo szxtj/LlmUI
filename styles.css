@@ -6,27 +6,27 @@
     --color-success: #51cf66;
     --color-warning: #ffd43b;
     --color-error: #ff6b6b;
-    
+
     /* 背景渐变 */
     --bg-gradient: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
     --sidebar-gradient: linear-gradient(180deg, #0f0f23 0%, #1a1a2e 100%);
-    
+
     /* 玻璃拟态效果 */
     --glass-bg: rgba(255, 255, 255, 0.05);
     --glass-border: rgba(255, 255, 255, 0.1);
     --glass-hover: rgba(255, 255, 255, 0.08);
-    
+
     /* 文本颜色 */
     --text-primary: #ffffff;
     --text-secondary: rgba(255, 255, 255, 0.7);
     --text-tertiary: rgba(255, 255, 255, 0.5);
-    
+
     /* 阴影系统 */
     --shadow-glow: 0 0 20px rgba(0, 212, 255, 0.3);
     --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.2);
     --shadow-button: 0 4px 16px rgba(0, 212, 255, 0.4);
     --shadow-inset: inset 0 2px 8px rgba(0, 0, 0, 0.1);
-    
+
     /* 圆角系统 */
     --radius-xs: 4px;
     --radius-sm: 8px;
@@ -34,7 +34,7 @@
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-full: 50%;
-    
+
     /* 间距系统 (8px网格) */
     --space-xs: 4px;
     --space-sm: 8px;
@@ -42,7 +42,7 @@
     --space-lg: 24px;
     --space-xl: 32px;
     --space-2xl: 48px;
-    
+
     /* 动画系统 */
     --duration-fast: 0.15s;
     --duration-normal: 0.3s;
@@ -75,7 +75,7 @@ body::before {
     left: 0;
     width: 100%;
     height: 100%;
-    background: 
+    background:
         radial-gradient(circle at 20% 80%, rgba(0, 212, 255, 0.1) 0%, transparent 50%),
         radial-gradient(circle at 80% 20%, rgba(255, 107, 107, 0.1) 0%, transparent 50%);
     pointer-events: none;
@@ -150,6 +150,7 @@ body::before {
         opacity: 0;
         transform: translateY(20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -257,7 +258,7 @@ body::before {
     width: 3px;
     height: 50%;
     background: var(--color-primary);
-    border-radius: 0;
+    border-radius: 1.5px;
     transform: scaleY(0);
     transition: transform var(--duration-normal) var(--easing-smooth);
 }
@@ -285,9 +286,19 @@ body::before {
 }
 
 @keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-2px); }
-    75% { transform: translateX(2px); }
+
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-2px);
+    }
+
+    75% {
+        transform: translateX(2px);
+    }
 }
 
 .chat-title {
@@ -323,7 +334,8 @@ body::before {
     opacity: 1;
 }
 
-.delete-btn, .confirm-delete-btn {
+.delete-btn,
+.confirm-delete-btn {
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     color: var(--text-tertiary);
@@ -430,6 +442,7 @@ body::before {
         opacity: 0;
         transform: translateY(20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -586,7 +599,8 @@ body::before {
     margin-bottom: 0;
 }
 
-.message-text ul, .message-text ol {
+.message-text ul,
+.message-text ol {
     margin-left: var(--space-lg);
     margin-bottom: var(--space-md);
 }
@@ -633,7 +647,7 @@ body::before {
 .input-wrapper:focus-within {
     border-color: var(--color-primary);
     border-width: 2px;
-    box-shadow: 
+    box-shadow:
         0 0 0 2px rgba(0, 212, 255, 0.2),
         var(--shadow-card);
     transform: translateY(-2px);
@@ -783,9 +797,12 @@ body::before {
 }
 
 @keyframes pulse {
-    0%, 100% {
+
+    0%,
+    100% {
         box-shadow: 0 4px 16px rgba(255, 107, 107, 0.4);
     }
+
     50% {
         box-shadow: 0 4px 20px rgba(255, 107, 107, 0.6);
     }
@@ -815,7 +832,9 @@ body::before {
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* 页面加载动画 */
@@ -824,6 +843,7 @@ body::before {
         opacity: 0;
         transform: translateY(30px) scale(0.95);
     }
+
     100% {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -836,10 +856,12 @@ body::before {
         opacity: 0;
         transform: translateY(20px) scale(0.8);
     }
+
     60% {
         opacity: 1;
         transform: translateY(-5px) scale(1.02);
     }
+
     100% {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -848,16 +870,27 @@ body::before {
 
 /* 按钮点击反馈动画 */
 @keyframes buttonPress {
-    0% { transform: scale(1); }
-    50% { transform: scale(0.95); }
-    100% { transform: scale(1); }
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(0.95);
+    }
+
+    100% {
+        transform: scale(1);
+    }
 }
 
 /* 发光效果动画 */
 @keyframes glow {
-    0%, 100% {
+
+    0%,
+    100% {
         box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
     }
+
     50% {
         box-shadow: 0 0 30px rgba(0, 212, 255, 0.6);
     }
@@ -865,9 +898,17 @@ body::before {
 
 /* 渐变移动动画 */
 @keyframes gradientShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
 }
 
 /* 全局滚动条样式 */
@@ -1020,7 +1061,7 @@ body::before {
     margin-top: var(--space-md);
 }
 
-.message-result > *:first-child {
+.message-result>*:first-child {
     margin-top: 0;
 }
 
@@ -1051,7 +1092,7 @@ body::before {
     left: 50%;
     width: 300px;
     height: 300px;
-    background: 
+    background:
         radial-gradient(circle at 30% 30%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
         radial-gradient(circle at 70% 70%, rgba(255, 107, 107, 0.08) 0%, transparent 50%);
     transform: translate(-50%, -50%);
@@ -1094,8 +1135,15 @@ body::before {
 }
 
 @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-10px); }
+
+    0%,
+    100% {
+        transform: translateY(0px);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
 }
 
 /* 禁用状态的输入框样式 */
@@ -1194,10 +1242,12 @@ body::before {
         opacity: 0;
         transform: translateY(-30px) scale(0.9);
     }
+
     60% {
         opacity: 1;
         transform: translateY(5px) scale(1.02);
     }
+
     100% {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -1209,6 +1259,7 @@ body::before {
         opacity: 1;
         transform: translateY(0) scale(1);
     }
+
     100% {
         opacity: 0;
         transform: translateY(-30px) scale(0.9);
@@ -1218,6 +1269,7 @@ body::before {
 .toast.removing {
     animation: toastSlideOut var(--duration-normal) var(--easing-smooth);
 }
+
 /* =
 ==== 动画增强类 ===== */
 .animate-bounce-in {
@@ -1273,7 +1325,9 @@ body::before {
 
 .state-transition-slow {
     transition: all var(--duration-slow) var(--easing-smooth);
-}/* =
+}
+
+/* =
 ==== 响应式设计 ===== */
 
 /* 平板设备 */
@@ -1281,12 +1335,12 @@ body::before {
     .sidebar {
         width: 240px;
     }
-    
+
     .message-content {
         max-width: 100%;
         padding: 0 var(--space-lg);
     }
-    
+
     .input-wrapper {
         max-width: 100%;
         margin: 0 var(--space-md);
@@ -1298,17 +1352,17 @@ body::before {
     .custom-titlebar {
         height: 40px;
     }
-    
+
     .titlebar-button {
         width: 50px;
         height: 40px;
     }
-    
+
     .container {
         flex-direction: column;
         height: calc(100vh - 40px);
     }
-    
+
     .sidebar {
         width: 100%;
         height: auto;
@@ -1317,7 +1371,7 @@ body::before {
         border-bottom: 1px solid var(--glass-border);
         padding: var(--space-md);
     }
-    
+
     .chat-list {
         display: flex;
         gap: var(--space-sm);
@@ -1325,74 +1379,75 @@ body::before {
         overflow-y: hidden;
         padding-bottom: var(--space-sm);
     }
-    
+
     .chat-item {
         min-width: 150px;
         margin-bottom: 0;
     }
-    
+
     .new-chat-btn {
         margin-bottom: var(--space-md);
         padding: var(--space-sm) var(--space-md);
         font-size: 13px;
     }
-    
+
     .message-content {
         padding: 0 var(--space-md);
         gap: var(--space-md);
     }
-    
+
     .message-text {
         max-width: 85%;
         font-size: 15px;
     }
-    
+
     .avatar {
         width: 32px;
         height: 32px;
         font-size: 14px;
     }
-    
+
     .input-container {
         padding: var(--space-sm) var(--space-md) var(--space-lg);
     }
-    
+
     .input-wrapper {
         margin: 0;
         padding: var(--space-xs);
     }
-    
+
     .message-input {
-        font-size: 16px; /* 防止iOS缩放 */
+        font-size: 16px;
+        /* 防止iOS缩放 */
         padding: var(--space-sm) var(--space-md);
     }
-    
+
     .send-btn {
         width: 40px;
         height: 40px;
     }
-    
+
     .db-icon-btn {
         width: 40px;
         height: 40px;
     }
-    
+
     .welcome-message h1 {
         font-size: 28px;
     }
-    
+
     .welcome-message p {
         font-size: 16px;
     }
-    
+
     .empty-chat-message h2 {
         font-size: 24px;
     }
-    
+
     .empty-chat-message p {
         font-size: 16px;
     }
-    
+
     .toast {
         min-width: 280px;
         margin: 0 var(--space-md);
@@ -1404,59 +1459,59 @@ body::before {
     .sidebar {
         padding: var(--space-sm);
     }
-    
+
     .message-content {
         padding: 0 var(--space-sm);
         gap: var(--space-sm);
     }
-    
+
     .message-text {
         max-width: 90%;
         padding: var(--space-sm) var(--space-md);
         font-size: 14px;
     }
-    
+
     .avatar {
         width: 28px;
         height: 28px;
         font-size: 12px;
     }
-    
+
     .input-wrapper {
         gap: var(--space-sm);
     }
-    
+
     .send-btn {
         width: 36px;
         height: 36px;
     }
-    
+
     .db-icon-btn {
         width: 36px;
         height: 36px;
         margin-right: var(--space-xs);
     }
-    
+
     .welcome-message {
         padding: var(--space-xl) var(--space-md);
     }
-    
+
     .welcome-message h1 {
         font-size: 24px;
     }
-    
+
     .welcome-message p {
         font-size: 14px;
     }
-    
+
     .empty-chat-message {
         padding: var(--space-xl) var(--space-md);
     }
-    
+
     .empty-chat-message h2 {
         font-size: 20px;
     }
-    
+
     .empty-chat-message p {
         font-size: 14px;
     }
@@ -1467,21 +1522,22 @@ body::before {
     .chat-item {
         padding: var(--space-md) var(--space-lg);
     }
-    
+
     .new-chat-btn {
         padding: var(--space-md) var(--space-lg);
     }
-    
+
     .send-btn {
         min-width: 44px;
         min-height: 44px;
     }
-    
-    .delete-btn, .confirm-delete-btn {
+
+    .delete-btn,
+    .confirm-delete-btn {
         min-width: 32px;
         min-height: 32px;
     }
-    
+
     .thinking-toggle {
         padding: var(--space-md) var(--space-lg);
     }
@@ -1504,19 +1560,21 @@ body::before {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
-    
+
     /* 在减少动画模式下，loading-indicator仍保持动画 */
-    
+
     /* 保持thinking-indicator的旋转动画，因为它是重要的状态指示 */
     .thinking-indicator {
         animation: optimizedSpin 1s linear infinite;
     }
-    
+
     .animate-glow,
     .animate-gradient {
         animation: none;
     }
-}/* ===
+}
+
+/* ===
 == 性能优化 ===== */
 
 /* GPU加速优化 */
@@ -1538,7 +1596,7 @@ body::before {
 
 /* 动画性能优化 */
 @keyframes optimizedSpin {
-    to { 
+    to {
         transform: rotate(360deg) translateZ(0);
     }
 }
@@ -1549,6 +1607,7 @@ body::before {
 
 /* Firefox兼容性 */
 @-moz-document url-prefix() {
+
     .glass-bg,
     .sidebar::before,
     .input-wrapper,
@@ -1559,6 +1618,7 @@ body::before {
 
 /* Safari兼容性 */
 @supports (-webkit-backdrop-filter: blur(10px)) {
+
     .sidebar::before,
     .input-wrapper,
     .toast,
@@ -1571,6 +1631,7 @@ body::before {
 
 /* 不支持backdrop-filter的降级方案 */
 @supports not (backdrop-filter: blur(10px)) {
+
     .sidebar::before,
     .input-wrapper,
     .toast,
@@ -1578,7 +1639,7 @@ body::before {
     .chat-item {
         background: rgba(26, 26, 46, 0.9);
     }
-    
+
     .message.user .message-text,
     .message.assistant .message-text {
         background: rgba(26, 26, 46, 0.8);
@@ -1591,15 +1652,15 @@ body::before {
         background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
         color: #ffffff;
     }
-    
+
     .new-chat-btn {
         background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
     }
-    
+
     .send-btn {
         background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
     }
-    
+
     .message.user .message-text {
         background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
     }
@@ -1643,21 +1704,22 @@ body {
 
 /* 打印样式 */
 @media print {
+
     .sidebar,
     .input-container,
     .toast-container {
         display: none;
     }
-    
+
     .main-content {
         width: 100%;
     }
-    
+
     .message {
         break-inside: avoid;
         page-break-inside: avoid;
     }
-    
+
     body {
         background: white;
         color: black;
@@ -1703,7 +1765,9 @@ body {
 .new-chat-btn:not(:hover),
 .send-btn:not(:hover) {
     will-change: auto;
-}/* ==
+}
+
+/* ==
 === 可访问性改进 ===== */
 
 /* 键盘导航支持 */
@@ -1765,17 +1829,17 @@ body {
         --glass-bg: rgba(255, 255, 255, 0.2);
         --glass-border: rgba(255, 255, 255, 0.5);
     }
-    
+
     .message.user .message-text {
         background: #0066cc;
         border: 2px solid #ffffff;
     }
-    
+
     .message.assistant .message-text {
         background: #333333;
         border: 2px solid #ffffff;
     }
-    
+
     .chat-item.active {
         background: #0066cc;
         border: 2px solid #ffffff;
@@ -1784,6 +1848,7 @@ body {
 
 /* 强制颜色模式支持 */
 @media (forced-colors: active) {
+
     .new-chat-btn,
     .send-btn,
     .chat-item,
@@ -1792,12 +1857,12 @@ body {
         forced-color-adjust: none;
         border: 1px solid ButtonText;
     }
-    
+
     .chat-item.active {
         background: Highlight;
         color: HighlightText;
     }
-    
+
     .new-chat-btn:hover,
     .send-btn:hover {
         background: Highlight;
@@ -1817,20 +1882,20 @@ body {
     .container {
         animation: none;
     }
-    
+
     .message {
         animation: none;
     }
-    
+
     .empty-chat-message::before,
     .welcome-message::before {
         animation: none;
     }
-    
+
     .new-chat-btn::before {
         transition: none;
     }
-    
+
     .chat-item,
     .send-btn,
     .avatar {
@@ -1843,15 +1908,15 @@ body {
     body {
         font-size: 18px;
     }
-    
+
     .message-input {
         font-size: 18px;
     }
-    
+
     .chat-item {
         font-size: 16px;
     }
-    
+
     .new-chat-btn {
         font-size: 16px;
     }
@@ -1859,6 +1924,7 @@ body {
 
 /* 透明度偏好 */
 @media (prefers-transparency: reduce) {
+
     .glass-bg,
     .sidebar::before,
     .input-wrapper,
@@ -1934,7 +2000,9 @@ body {
     color: #ffffff;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.15);
-}/* ====
+}
+
+/* ====
 = 最终调优和修复 ===== */
 
 /* 修复禁用状态的输入框样式 */
@@ -2014,6 +2082,7 @@ body {
 }
 
 @supports (-webkit-background-clip: text) {
+
     .welcome-message h1,
     .empty-chat-message h2 {
         color: transparent;
@@ -2022,11 +2091,12 @@ body {
 
 /* 修复动画在低性能设备上的表现 */
 @media (max-resolution: 1dppx) {
+
     .animate-glow,
     .animate-gradient {
         animation: none;
     }
-    
+
     .new-chat-btn::before,
     .send-btn::before {
         display: none;
@@ -2035,6 +2105,7 @@ body {
 
 /* 确保在所有设备上的触摸友好性 */
 @media (pointer: coarse) {
+
     .chat-item,
     .new-chat-btn,
     .send-btn,
@@ -2110,7 +2181,9 @@ button,
         --text-secondary: rgba(255, 255, 255, 0.9);
         --text-tertiary: rgba(255, 255, 255, 0.8);
     }
-}/* ===
+}
+
+/* ===
 == 数据库连接功能样式 ===== */
 
 
@@ -2205,6 +2278,7 @@ input[type="number"]::-webkit-outer-spin-button {
 
 input[type="number"] {
     -moz-appearance: textfield;
+    appearance: textfield;
 }
 
 .form-group label {
@@ -2274,7 +2348,7 @@ input[type="number"] {
         background-color: #1a1a2e;
         color: #ffffff;
     }
-    
+
     .form-group select option:hover {
         background-color: #2d2d4e;
     }
@@ -2420,16 +2494,16 @@ input[type="number"] {
         width: 95%;
         margin: var(--space-md);
     }
-    
+
     .modal-header,
     .modal-body {
         padding: var(--space-lg);
     }
-    
+
     .form-actions {
         flex-direction: column;
     }
-    
+
     .cancel-btn,
     .confirm-btn {
         width: 100%;

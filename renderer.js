@@ -167,17 +167,26 @@ function updateInputState() {
         return;
     }
 
+    const inputContainer = document.querySelector('.input-container');
     const hasChat = currentChatId !== null && currentChatId !== undefined;
     const hasContent = messageInput.value && messageInput.value.trim().length > 0;
 
     if (!hasChat) {
-        // 没有对话时，禁用输入框
+        // 没有对话时，隐藏整个输入容器
+        if (inputContainer) {
+            inputContainer.style.display = 'none';
+        }
+        // 禁用输入框
         messageInput.disabled = true;
         messageInput.placeholder = '请先新建对话...';
         sendBtn.disabled = true;
         messageInput.value = ''; // 清空输入框内容
     } else {
-        // 有对话时，启用输入框
+        // 有对话时，显示输入容器
+        if (inputContainer) {
+            inputContainer.style.display = 'block';
+        }
+        // 启用输入框
         messageInput.disabled = false;
         messageInput.placeholder = '输入消息...';
 
