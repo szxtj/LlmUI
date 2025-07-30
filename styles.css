@@ -1,0 +1,483 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background-color: #343541;
+    color: #ececf1;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.container {
+    display: flex;
+    height: 100vh;
+}
+
+.sidebar {
+    width: 260px;
+    background-color: #202123;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #4d4d4f;
+}
+
+.new-chat-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background-color: transparent;
+    border: 1px solid #565869;
+    border-radius: 6px;
+    color: #ececf1;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.new-chat-btn:hover {
+    background-color: #2a2b32;
+}
+
+.chat-list {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.chat-item {
+    padding: 12px 16px;
+    margin-bottom: 2px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    position: relative;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+}
+
+.chat-item:hover {
+    background-color: #2a2b32;
+}
+
+.chat-item.active {
+    background-color: #343541;
+}
+
+.chat-item.confirming-delete {
+    background-color: rgba(239, 68, 68, 0.05);
+}
+
+.chat-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-actions {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: all 0.2s;
+}
+
+.chat-item:hover .chat-actions {
+    opacity: 1;
+}
+
+.chat-item.confirming-delete .chat-actions {
+    opacity: 1;
+}
+
+.delete-btn, .confirm-delete-btn {
+    background: none;
+    border: none;
+    color: #8e8ea0;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.delete-btn:hover {
+    color: #ef4444;
+    background-color: rgba(239, 68, 68, 0.1);
+}
+
+.confirm-delete-btn {
+    color: #10a37f;
+}
+
+.confirm-delete-btn:hover {
+    color: #0e8c6b;
+    background-color: rgba(16, 163, 127, 0.1);
+}
+
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 0;
+}
+
+.welcome-message {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.welcome-message h1 {
+    font-size: 32px;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+.welcome-message p {
+    font-size: 16px;
+    color: #8e8ea0;
+}
+
+.message {
+    display: flex;
+    padding: 20px 0;
+    border-bottom: 1px solid #4d4d4f;
+}
+
+.message:hover {
+    background-color: #2a2b32;
+}
+
+.message-content {
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 0 48px;
+    display: flex;
+    gap: 24px;
+}
+
+.message.user .message-content {
+    justify-content: flex-start;
+}
+
+.message.assistant .message-content {
+    justify-content: flex-start;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.message.user .avatar {
+    background-color: #5436da;
+}
+
+.message.assistant .avatar {
+    background-color: #10a37f;
+}
+
+.message-text {
+    flex: 1;
+    line-height: 1.6;
+    word-wrap: break-word;
+}
+
+.message-text pre {
+    background-color: #1e1e1e;
+    border-radius: 6px;
+    padding: 16px;
+    margin: 16px 0;
+    overflow-x: auto;
+}
+
+.message-text code {
+    background-color: #1e1e1e;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-size: 14px;
+}
+
+.message-text pre code {
+    background: none;
+    padding: 0;
+}
+
+.message-text p {
+    margin-bottom: 16px;
+}
+
+.message-text p:last-child {
+    margin-bottom: 0;
+}
+
+.message-text ul, .message-text ol {
+    margin-left: 24px;
+    margin-bottom: 16px;
+}
+
+.message-text li {
+    margin-bottom: 8px;
+}
+
+.input-container {
+    border-top: 1px solid #4d4d4f;
+    padding: 16px;
+    background-color: #343541;
+}
+
+.input-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.message-input {
+    flex: 1;
+    background-color: #40414f;
+    border: 1px solid #565869;
+    border-radius: 6px;
+    color: #ececf1;
+    padding: 12px 16px;
+    font-size: 16px;
+    resize: none;
+    min-height: 52px;
+    max-height: 200px;
+    outline: none;
+    font-family: inherit;
+}
+
+.message-input:focus {
+    border-color: #10a37f;
+}
+
+.send-btn {
+    background-color: #10a37f;
+    border: none;
+    border-radius: 6px;
+    color: white;
+    padding: 12px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.send-btn:hover:not(:disabled) {
+    background-color: #0e8c6b;
+}
+
+.send-btn:disabled {
+    background-color: #40414f;
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.input-info {
+    text-align: center;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #8e8ea0;
+}
+
+.loading-indicator {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #10a37f;
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: #565869;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: #6e6e80;
+}
+
+/* 思考内容样式 */
+.thinking-container {
+    margin-bottom: 16px;
+    border: 1px solid #4d4d4f;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #2a2b32;
+}
+
+.thinking-toggle {
+    width: 100%;
+    padding: 12px 16px;
+    background: none;
+    border: none;
+    color: #8e8ea0;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+}
+
+.thinking-toggle:hover {
+    background-color: #202123;
+}
+
+.thinking-indicator {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #8e8ea0;
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+}
+
+.thinking-container.expanded .thinking-indicator {
+    animation: none;
+    border-color: #10a37f;
+    border-top-color: transparent;
+}
+
+.toggle-arrow {
+    margin-left: auto;
+    transition: transform 0.3s ease;
+}
+
+.thinking-container.expanded .toggle-arrow {
+    transform: rotate(180deg);
+}
+
+.thinking-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #8e8ea0;
+}
+
+.thinking-container.expanded .thinking-content {
+    max-height: 500px;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.thinking-content p {
+    margin-bottom: 12px;
+}
+
+.thinking-content p:last-child {
+    margin-bottom: 0;
+}
+
+.thinking-content pre {
+    background-color: #1a1a1a;
+    font-size: 12px;
+}
+
+.thinking-content code {
+    font-size: 12px;
+}
+
+/* 思考状态样式 */
+.thinking-container.thinking-active .thinking-toggle {
+    cursor: default;
+    opacity: 0.8;
+}
+
+.thinking-container.thinking-active .thinking-toggle:hover {
+    background-color: transparent;
+}
+
+.thinking-complete {
+    color: #10a37f;
+    margin-right: 4px;
+}
+
+.message-result {
+    color: #ececf1;
+}
+
+.message-result > *:first-child {
+    margin-top: 0;
+}
+
+/* 空状态样式 */
+.empty-state {
+    text-align: center;
+    padding: 20px;
+    color: #8e8ea0;
+    font-size: 14px;
+    margin-top: 20px;
+}
+
+.empty-chat-message {
+    text-align: center;
+    padding: 80px 20px;
+}
+
+.empty-chat-message h2 {
+    font-size: 28px;
+    color: #ececf1;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+.empty-chat-message p {
+    font-size: 16px;
+    color: #8e8ea0;
+}
+
+/* 禁用状态的输入框样式 */
+.message-input:disabled {
+    background-color: #2a2b32;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
