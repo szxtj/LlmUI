@@ -710,6 +710,7 @@ async function sendMessage() {
             <div class="avatar assistant">AI</div>
             <div class="message-text">
                 <span class="loading-indicator"></span>
+                <div class="message-text-content"></div>
             </div>
         </div>
     `;
@@ -724,6 +725,8 @@ async function sendMessage() {
     welcomeMessage.style.display = 'none';
 
     const messageText = messageDiv.querySelector('.message-text');
+    const messageContent = messageDiv.querySelector('.message-text-content');
+    const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
     try {
         const response = await fetch(API_URL, {
@@ -789,8 +792,11 @@ async function sendMessage() {
                                 isInThinking = true;
                                 thinkingStartTime = Date.now();
 
-                                // 清空loading，显示思考状态
-                                messageText.innerHTML = '';
+                                // 隐藏loading，显示思考状态
+                                if (loadingIndicator) {
+                                    loadingIndicator.style.display = 'none';
+                                }
+                                messageContent.innerHTML = '';
                                 thinkingElement = document.createElement('div');
                                 thinkingElement.className = 'thinking-container thinking-active';
                                 thinkingElement.innerHTML = `
@@ -806,7 +812,7 @@ async function sendMessage() {
 
                                 // 事件委托已经处理了点击事件，不需要单独绑定
 
-                                messageText.appendChild(thinkingElement);
+                                messageContent.appendChild(thinkingElement);
                             }
 
                             // 实时更新思考内容
@@ -855,7 +861,7 @@ async function sendMessage() {
                                 // 创建结果区域
                                 const resultDiv = document.createElement('div');
                                 resultDiv.className = 'message-result';
-                                messageText.appendChild(resultDiv);
+                                messageContent.appendChild(resultDiv);
                             }
 
                             // 显示结果内容（思考结束后）
@@ -864,7 +870,7 @@ async function sendMessage() {
                                 if (thinkEndMatch) {
                                     const thinkEnd = assistantMessage.content.indexOf(thinkEndMatch[0]);
                                     const resultContent = assistantMessage.content.substring(thinkEnd + thinkEndMatch[0].length);
-                                    const resultDiv = messageText.querySelector('.message-result');
+                                    const resultDiv = messageContent.querySelector('.message-result');
                                     if (resultDiv) {
                                         resultDiv.innerHTML = marked.parse(resultContent);
                                     }
@@ -873,7 +879,11 @@ async function sendMessage() {
 
                             // 没有思考标签时直接显示
                             if (!hasThinkTag) {
-                                messageText.innerHTML = marked.parse(assistantMessage.content);
+                                // 首次添加内容时隐藏loading
+                                if (loadingIndicator && assistantMessage.content.trim()) {
+                                    loadingIndicator.style.display = 'none';
+                                }
+                                messageContent.innerHTML = marked.parse(assistantMessage.content);
                             }
                         }
                     } catch (e) {
@@ -915,11 +925,17 @@ async function sendMessage() {
             } else {
                 assistantMessage.content = '[已中断]';
             }
-            messageText.innerHTML = marked.parse(assistantMessage.content);
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+            }
+            messageContent.innerHTML = marked.parse(assistantMessage.content);
         } else {
             console.error('Error:', error);
             assistantMessage.content = '抱歉，发生了错误: ' + error.message;
-            messageText.innerHTML = marked.parse(assistantMessage.content);
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+            }
+            messageContent.innerHTML = marked.parse(assistantMessage.content);
         }
     } finally {
         // 生成完成

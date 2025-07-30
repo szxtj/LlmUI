@@ -815,7 +815,7 @@ body::before {
     border: 2px solid var(--color-primary);
     border-radius: var(--radius-full);
     border-top-color: transparent;
-    animation: spin 1s linear infinite;
+    animation: optimizedSpin 1s linear infinite;
     position: relative;
 }
 
@@ -826,7 +826,7 @@ body::before {
     border: 1px solid rgba(0, 212, 255, 0.3);
     border-radius: var(--radius-full);
     border-bottom-color: transparent;
-    animation: spin 1.5s linear infinite reverse;
+    animation: optimizedSpin 1.5s linear infinite reverse;
 }
 
 @keyframes spin {
@@ -951,7 +951,7 @@ body::before {
     border: 2px solid var(--color-warning);
     border-radius: var(--radius-full);
     border-top-color: transparent;
-    animation: spin 1s linear infinite;
+    animation: optimizedSpin 1s linear infinite;
 }
 
 .thinking-container:not(.thinking-active) .thinking-indicator {
@@ -1518,9 +1518,7 @@ body::before {
         transition-duration: 0.01ms !important;
     }
     
-    .loading-indicator {
-        animation: none;
-    }
+    /* 在减少动画模式下，loading-indicator仍保持动画 */
     
     /* 保持thinking-indicator的旋转动画，因为它是重要的状态指示 */
     .thinking-indicator {
@@ -1558,11 +1556,7 @@ body::before {
     }
 }
 
-.loading-indicator,
-.thinking-indicator {
-    animation: optimizedSpin 1s linear infinite;
-    transform: translateZ(0);
-}
+/* 动画已在各自的类中定义 */
 
 /* 浏览器兼容性 */
 
