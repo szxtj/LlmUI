@@ -21,27 +21,7 @@ function showToast(message, type = 'warning', duration = 3000) {
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
 
-    let iconSvg = '';
-    if (type === 'warning') {
-        iconSvg = `
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            <line x1="12" y1="9" x2="12" y2="13"></line>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        `;
-    } else if (type === 'info') {
-        iconSvg = `
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-        `;
-    }
-
-    toast.innerHTML = `
-        <svg class="toast-icon ${type}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            ${iconSvg}
-        </svg>
-        <span class="toast-message">${message}</span>
-    `;
+    toast.innerHTML = `<span class="toast-message">${message}</span>`;
 
     toastContainer.appendChild(toast);
 
@@ -521,7 +501,21 @@ function renderMessages() {
         });
     }
 
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+    scrollToBottomIfNeeded();
+}
+
+// 检查是否应该自动滚动到底部
+function shouldAutoScroll() {
+    const threshold = 100; // 距离底部100px以内认为是在底部
+    const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < threshold;
+    return isNearBottom;
+}
+
+// 根据需要滚动到底部
+function scrollToBottomIfNeeded() {
+    if (shouldAutoScroll()) {
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
 }
 
 
@@ -732,6 +726,9 @@ async function sendMessage() {
 
     chatContainer.appendChild(messageDiv);
     welcomeMessage.style.display = 'none';
+    
+    // 用户发送消息后总是滚动到底部
+    chatContainer.scrollTop = chatContainer.scrollHeight;
 
     const messageText = messageDiv.querySelector('.message-text');
     const messageContent = messageDiv.querySelector('.message-text-content');
@@ -901,7 +898,7 @@ async function sendMessage() {
                 }
             }
 
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+            scrollToBottomIfNeeded();
         }
 
         console.log('=== 响应接收完成 ===');

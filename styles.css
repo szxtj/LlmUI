@@ -1224,11 +1224,10 @@ body::before {
     backdrop-filter: blur(20px);
     animation: toastSlideIn var(--duration-normal) var(--easing-bounce);
     pointer-events: auto;
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-md);
-    min-width: 320px;
-    max-width: 500px;
     position: relative;
 }
 
@@ -1480,7 +1479,6 @@ body::before {
     }
 
     .toast {
-        min-width: 280px;
         margin: 0 var(--space-md);
     }
 }

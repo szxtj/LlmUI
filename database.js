@@ -203,7 +203,7 @@ class DatabaseManager {
         if (customSelect) customSelect.classList.add('disabled');
 
         // 重置按钮状态
-        testBtn.textContent = '测试连接';
+        testBtn.textContent = '连接服务器';
         testBtn.className = 'test-btn';
         confirmBtn.disabled = true;
     }
@@ -213,7 +213,7 @@ class DatabaseManager {
         const confirmBtn = document.getElementById('confirmConnection');
         const dbNameSelect = document.getElementById('dbName');
 
-        testBtn.textContent = '测试连接';
+        testBtn.textContent = '连接服务器';
         testBtn.className = 'test-btn';
         testBtn.disabled = false;  // 确保按钮可用
         confirmBtn.disabled = true;
