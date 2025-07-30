@@ -119,6 +119,29 @@ function init() {
     });
     newChatBtn.addEventListener('click', () => createNewChat());
 
+    // 标题栏按钮事件
+    const minimizeBtn = document.getElementById('minimizeBtn');
+    const maximizeBtn = document.getElementById('maximizeBtn');
+    const closeBtn = document.getElementById('closeBtn');
+
+    if (minimizeBtn && window.electronAPI) {
+        minimizeBtn.addEventListener('click', () => {
+            window.electronAPI.minimizeWindow();
+        });
+    }
+
+    if (maximizeBtn && window.electronAPI) {
+        maximizeBtn.addEventListener('click', () => {
+            window.electronAPI.maximizeWindow();
+        });
+    }
+
+    if (closeBtn && window.electronAPI) {
+        closeBtn.addEventListener('click', () => {
+            window.electronAPI.closeWindow();
+        });
+    }
+
     if (window.electronAPI) {
         window.electronAPI.onNewChat(() => createNewChat());
         window.electronAPI.onExportChat(() => exportCurrentChat());

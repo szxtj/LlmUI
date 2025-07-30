@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 
 let mainWindow;
@@ -15,69 +15,15 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js')
     },
     icon: path.join(__dirname, 'icon.png'),
-    titleBarStyle: 'default',
+    titleBarStyle: 'hidden',
+    frame: false,
     backgroundColor: '#343541'
   });
 
   mainWindow.loadFile('index.html');
 
-  const menu = Menu.buildFromTemplate([
-    {
-      label: 'File',
-      submenu: [
-        {
-          label: 'New Chat',
-          accelerator: 'Ctrl+N',
-          click: () => {
-            mainWindow.webContents.send('new-chat');
-          }
-        },
-        {
-          label: 'Export Chat',
-          accelerator: 'Ctrl+S',
-          click: () => {
-            mainWindow.webContents.send('export-chat');
-          }
-        },
-        { type: 'separator' },
-        {
-          label: 'Quit',
-          accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Ctrl+Q',
-          click: () => {
-            app.quit();
-          }
-        }
-      ]
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectall' }
-      ]
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forcereload' },
-        { role: 'toggledevtools' },
-        { type: 'separator' },
-        { role: 'resetzoom' },
-        { role: 'zoomin' },
-        { role: 'zoomout' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }
-      ]
-    }
-  ]);
-
-  Menu.setApplicationMenu(menu);
+  // 隐藏菜单栏
+  Menu.setApplicationMenu(null);
 
   if (process.argv.includes('--dev')) {
     mainWindow.webContents.openDevTools();
@@ -86,22 +32,45 @@ function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
-  
+
   // 窗口获得焦点时通知渲染进程
   mainWindow.on('focus', () => {
     mainWindow.webContents.send('window-focused');
   });
-  
+
   // 窗口失去焦点时通知渲染进程
   mainWindow.on('blur', () => {
     mainWindow.webContents.send('window-blurred');
   });
-  
+
   // 窗口恢复时确保焦点正确
   mainWindow.on('restore', () => {
     mainWindow.webContents.send('window-restored');
   });
 }
+
+// 窗口控制IPC处理
+ipcMain.handle('minimize-window', () => {
+  if (mainWindow) {
+    mainWindow.minimize();
+  }
+});
+
+ipcMain.handle('maximize-window', () => {
+  if (mainWindow) {
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+  }
+});
+
+ipcMain.handle('close-window', () => {
+  if (mainWindow) {
+    mainWindow.close();
+  }
+});
 
 app.whenReady().then(createWindow);
 
