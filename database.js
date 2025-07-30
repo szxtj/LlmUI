@@ -363,8 +363,8 @@ class DatabaseManager {
                 throw new Error(schemaResult.error);
             }
 
-            // 获取数据库数据转储（每个表最多50行示例数据）
-            const dataDumpResult = await window.electronAPI.getDBDataDump(50);
+            // 获取数据库完整数据
+            const dataDumpResult = await window.electronAPI.getDBDataDump();
 
             if (!dataDumpResult.success) {
                 throw new Error(dataDumpResult.error);
@@ -526,25 +526,24 @@ class DatabaseManager {
             return '';
         }
 
-        let prompt = `\n\n=== 数据库信息 ===\n`;
-        prompt += `数据库名: ${this.dataDump.database}\n\n`;
+        let prompt = `\n\n【数据库: ${this.dataDump.database}】\n`;
+        prompt += `以下是数据库的完整数据，请基于这些数据准确回答用户问题。\n\n`;
 
         this.dataDump.tables.forEach(table => {
-            prompt += `表名: ${table.name} (共${table.totalRows}条记录，以下展示前${table.sampleSize}条)\n`;
-            prompt += `字段:\n`;
-            table.columns.forEach(column => {
-                prompt += `  - ${column.name}: ${column.type}`;
-                if (column.key === 'PRI') prompt += ' (主键)';
-                if (column.key === 'UNI') prompt += ' (唯一)';
-                if (column.key === 'MUL') prompt += ' (索引)';
-                prompt += `\n`;
-            });
+            prompt += `■ 表 ${table.name} (${table.totalRows}条记录)\n`;
             
-            // 添加示例数据
+            // 表结构
+            prompt += `字段: `;
+            prompt += table.columns.map(col => {
+                let field = col.name + ':' + col.type;
+                if (col.key === 'PRI') field += '[主键]';
+                return field;
+            }).join(', ');
+            prompt += '\n';
+            
+            // 表数据
             if (table.data && table.data.length > 0) {
-                prompt += `\n示例数据:\n`;
-                
-                // 创建表格形式的数据展示
+                prompt += `\n数据:\n`;
                 const columnNames = Object.keys(table.data[0]);
                 prompt += columnNames.join(' | ') + '\n';
                 prompt += columnNames.map(() => '---').join(' | ') + '\n';
@@ -560,11 +559,14 @@ class DatabaseManager {
                     });
                     prompt += values.join(' | ') + '\n';
                 });
+            } else {
+                prompt += `(空表)\n`;
             }
             prompt += `\n`;
         });
 
-        prompt += `\n基于以上数据库信息，请回答用户关于数据的问题。你可以分析数据、提供统计信息、解释数据关系等。\n\n`;
+        prompt += `请直接分析以上数据回答问题，无需编写SQL。\n\n`;
+        
         return prompt;
     }
 

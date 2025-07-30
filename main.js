@@ -88,8 +88,8 @@ ipcMain.handle('db-get-schema', async () => {
   return await dbHandler.getSchemaInfo();
 });
 
-ipcMain.handle('db-get-data-dump', async (event, limit) => {
-  return await dbHandler.getDataDump(limit);
+ipcMain.handle('db-get-data-dump', async () => {
+  return await dbHandler.getDataDump();
 });
 
 ipcMain.handle('db-disconnect', async () => {

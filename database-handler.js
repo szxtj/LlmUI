@@ -102,7 +102,7 @@ class DatabaseHandler {
         }
     }
 
-    async getDataDump(limit = 50) {
+    async getDataDump() {
         if (!this.connection) {
             return { success: false, error: '未连接到数据库' };
         }
@@ -135,12 +135,11 @@ class DatabaseHandler {
                     ORDER BY ORDINAL_POSITION
                 `, [tableName]);
 
-                // 获取表数据（限制行数）
+                // 获取表的所有数据（不限制行数）
                 // 使用反引号转义表名以防止SQL注入
                 const escapedTableName = tableName.replace(/`/g, '``');
                 const [rows] = await this.connection.execute(
-                    `SELECT * FROM \`${escapedTableName}\` LIMIT ?`,
-                    [limit]
+                    `SELECT * FROM \`${escapedTableName}\``
                 );
 
                 // 获取总行数
@@ -157,8 +156,7 @@ class DatabaseHandler {
                         key: col.COLUMN_KEY
                     })),
                     data: rows,
-                    totalRows: totalRows,
-                    sampleSize: rows.length
+                    totalRows: totalRows
                 });
             }
 
