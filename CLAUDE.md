@@ -4,62 +4,81 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LLM Chat is an Electron-based desktop application that provides a chat interface with database integration capabilities. It allows users to:
-- Chat with a local LLM API (default: http://127.0.0.1:5000/v1/chat/completions)
-- Connect to MySQL databases and query data
-- Manage multiple chat sessions with persistent storage
+LLM Chat is an Electron-based desktop application that provides a chat interface with MySQL database integration. The app operates as a RAG (Retrieval-Augmented Generation) system, loading complete database data into the AI context for accurate analysis.
 
 ## Key Commands
 
-### Development
 ```bash
 # Install dependencies
 npm install
 
-# Start the application in development mode (with DevTools)
-npm run dev
-
 # Start the application
 npm start
+
+# Start in development mode (with DevTools)
+npm run dev
 ```
 
 ## Architecture
 
-### Main Process (main.js)
+### Main Process (`main.js`)
 - Creates frameless Electron window with custom titlebar
-- Handles window controls (minimize, maximize, close)
-- Manages IPC communication for database operations via DatabaseHandler
+- Manages IPC handlers for window controls and database operations
+- Initializes DatabaseHandler for MySQL operations
 
-### Database Layer (database-handler.js)
+### Database Layer (`database-handler.js`)
 - MySQL connection management using mysql2/promise
-- Methods for:
-  - Testing connections and fetching database lists
-  - Executing queries with proper connection lifecycle
-  - Retrieving schema information and data samples
-  - SQL injection protection through parameterized queries
+- Key methods:
+  - `testConnection()`: Tests connection and retrieves database list
+  - `connect()`: Establishes database connection
+  - `getSchemaInfo()`: Retrieves complete table structures
+  - `getDataDump()`: Fetches ALL data from all tables (no limits)
+  - `executeQuery()`: Executes raw SQL queries
+- Uses parameterized queries for SQL injection protection
 
 ### Renderer Process
-- **renderer.js**: Main chat UI logic, message handling, and LLM API integration
-- **database.js**: Frontend database connection UI and state management
-- **storage.js**: Local storage management for chat persistence
-- **file-storage.js**: File system operations for chat exports
+- **`renderer.js`**: Core chat functionality
+  - Manages chat sessions and message streaming
+  - Integrates with local LLM API (SSE-based streaming)
+  - Handles markdown rendering and code highlighting
+  
+- **`database.js`**: Database UI and prompt generation
+  - Manages database connection modal
+  - Generates system prompts with complete database data
+  - Formats data as markdown tables for AI context
+  
+- **`storage.js`**: Chat persistence
+  - Manages localStorage for chat history
+  - Handles chat session CRUD operations
+  
+- **`preload.js`**: Secure IPC bridge
+  - Exposes limited API to renderer via contextBridge
 
-### UI Components
-- Custom titlebar with window controls
-- Sidebar for chat session management
-- Main chat area with markdown rendering (marked.js) and syntax highlighting (highlight.js)
-- Modal for database connections with custom dropdown implementation
+### Key Implementation Details
 
-## Important Patterns
+1. **Database Integration Pattern**:
+   - On connection, fetches ALL data from database (not samples)
+   - Includes complete data in system prompt as markdown tables
+   - AI analyzes data directly without SQL generation
 
-1. **IPC Communication**: All database operations go through IPC handlers in main.js
-2. **Stream Handling**: LLM responses use Server-Sent Events (SSE) with AbortController for cancellation
-3. **State Management**: Chat sessions stored in browser localStorage with unique IDs
-4. **Security**: Context isolation enabled, no nodeIntegration in renderer
+2. **Security Model**:
+   - Context isolation enabled
+   - No nodeIntegration in renderer
+   - All system operations go through IPC
 
-## Database Integration
+3. **Resource Management**:
+   - All assets (CSS, JS) are local - no external dependencies
+   - Custom SVG icons embedded inline
+   - Supports fully offline operation (except LLM API)
 
-When connected to a MySQL database:
-- Schema information is automatically fetched and included in system prompts
-- Users can execute queries through the chat interface
-- Results are formatted as tables in the chat UI
+4. **LLM Integration**:
+   - Expects local API at `http://127.0.0.1:5000/v1/chat/completions`
+   - Uses Server-Sent Events for streaming responses
+   - AbortController for canceling ongoing requests
+
+## Important Notes
+
+- The app loads COMPLETE database data, not samples - ensure databases aren't too large
+- System prompts include full data dumps formatted as markdown tables
+- No SQL query generation - AI works directly with provided data
+- All resources are local except the LLM API endpoint
