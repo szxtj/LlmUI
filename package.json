@@ -7,7 +7,12 @@
     "start": "electron .",
     "dev": "electron . --dev"
   },
-  "keywords": ["electron", "llm", "chat", "ai"],
+  "keywords": [
+    "electron",
+    "llm",
+    "chat",
+    "ai"
+  ],
   "author": "Your Name",
   "license": "MIT",
   "devDependencies": {

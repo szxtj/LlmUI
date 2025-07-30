@@ -214,8 +214,21 @@ function createNewChat() {
     const newChatId = Date.now().toString();
     currentChatId = newChatId;
     currentMessages = [];
+
+    // 清空聊天容器
     chatContainer.innerHTML = '';
-    welcomeMessage.style.display = 'block';
+
+    // 显示新对话的欢迎消息，与空状态保持一致的样式
+    const newChatWelcome = document.createElement('div');
+    newChatWelcome.className = 'empty-chat-message';
+    newChatWelcome.innerHTML = `
+        <h2>新对话已创建</h2>
+        <p>开始输入消息与AI对话吧</p>
+    `;
+    chatContainer.appendChild(newChatWelcome);
+
+    // 隐藏原始欢迎消息
+    welcomeMessage.style.display = 'none';
 
     const chatItem = {
         id: currentChatId,
@@ -440,11 +453,23 @@ function deleteChat(chatId) {
 
 function renderMessages() {
     chatContainer.innerHTML = '';
-    welcomeMessage.style.display = currentMessages.length === 0 ? 'block' : 'none';
 
-    currentMessages.forEach(msg => {
-        addMessageToUI(msg.role, msg.content, false);
-    });
+    if (currentMessages.length === 0) {
+        // 显示新对话的欢迎消息
+        const newChatWelcome = document.createElement('div');
+        newChatWelcome.className = 'empty-chat-message';
+        newChatWelcome.innerHTML = `
+            <h2>新对话已创建</h2>
+            <p>开始输入消息与AI对话吧</p>
+        `;
+        chatContainer.appendChild(newChatWelcome);
+        welcomeMessage.style.display = 'none';
+    } else {
+        welcomeMessage.style.display = 'none';
+        currentMessages.forEach(msg => {
+            addMessageToUI(msg.role, msg.content, false);
+        });
+    }
 
     chatContainer.scrollTop = chatContainer.scrollHeight;
 }
@@ -583,6 +608,12 @@ function addMessageToUI(role, content, isStreaming = false) {
         messageText.textContent = content;
     }
 
+    // 清除任何现有的欢迎消息
+    const existingWelcome = chatContainer.querySelector('.empty-chat-message');
+    if (existingWelcome) {
+        existingWelcome.remove();
+    }
+
     chatContainer.appendChild(messageDiv);
     welcomeMessage.style.display = 'none';
 
@@ -623,6 +654,13 @@ async function sendMessage() {
             </div>
         </div>
     `;
+
+    // 清除任何现有的欢迎消息
+    const existingWelcome = chatContainer.querySelector('.empty-chat-message');
+    if (existingWelcome) {
+        existingWelcome.remove();
+    }
+
     chatContainer.appendChild(messageDiv);
     welcomeMessage.style.display = 'none';
 
