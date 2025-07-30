@@ -1,7 +1,7 @@
 {
-  "name": "text2sql-chat",
-  "version": "1.0.0",
-  "description": "A Text2SQL Chat interface for AI-powered SQL generation",
+  "name": "llm-chat",
+  "version": "2.0.0 beta",
+  "description": "An AI chat tool with DB search",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -9,13 +9,12 @@
   },
   "keywords": [
     "electron",
-    "text2sql",
     "sql",
     "chat",
     "ai",
     "database"
   ],
-  "author": "Your Name",
+  "author": "xtj sz",
   "license": "MIT",
   "devDependencies": {
     "electron": "^28.0.0"

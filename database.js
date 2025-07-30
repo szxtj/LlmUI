@@ -313,6 +313,7 @@ class DatabaseManager {
 
     updateConnectionStatus() {
         const dbConnectBtn = document.getElementById('dbConnectBtn');
+        const inputWrapper = document.querySelector('.input-wrapper');
 
         // 如果没有选中对话，禁用按钮
         if (!window.currentChatId) {
@@ -328,6 +329,9 @@ class DatabaseManager {
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
                 </svg>
             `;
+            if (inputWrapper) {
+                inputWrapper.classList.remove('confirming-disconnect');
+            }
             return;
         }
 
@@ -345,6 +349,9 @@ class DatabaseManager {
                     <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
             `;
+            if (inputWrapper) {
+                inputWrapper.classList.add('confirming-disconnect');
+            }
         } else if (this.isConnected) {
             // 已连接状态 - 绿色背景，数据库图标
             dbConnectBtn.classList.add('connected');
@@ -371,6 +378,11 @@ class DatabaseManager {
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
                 </svg>
             `;
+        }
+        
+        // 清除输入框的确认状态（除非正在确认中）
+        if (inputWrapper && !this.isConfirmingDisconnect) {
+            inputWrapper.classList.remove('confirming-disconnect');
         }
     }
 

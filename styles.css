@@ -655,6 +655,19 @@ body::before {
     padding: calc(var(--space-sm) - 1px);
 }
 
+.input-wrapper.confirming-disconnect {
+    border-color: var(--color-error);
+    background: rgba(255, 107, 107, 0.05);
+    animation: pulse 2s infinite;
+}
+
+.input-wrapper.confirming-disconnect:focus-within {
+    border-color: var(--color-error);
+    box-shadow:
+        0 0 0 2px rgba(255, 107, 107, 0.2),
+        var(--shadow-card);
+}
+
 .message-input {
     flex: 1;
     background: transparent;
