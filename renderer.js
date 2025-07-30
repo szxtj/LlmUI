@@ -4,8 +4,32 @@ let currentChatId = null;
 let currentMessages = [];
 let isStreaming = false;
 let currentAbortController = null;
-const chatContainers = new Map();
-const activeGenerations = new Map();
+
+// Toast 提示功能
+function showToast(message, type = 'warning', duration = 3000) {
+    const toastContainer = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    toast.innerHTML = `
+        <svg class="toast-icon ${type}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span class="toast-message">${message}</span>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    // 自动移除
+    setTimeout(() => {
+        toast.classList.add('removing');
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, duration);
+}
 
 const chatContainer = document.getElementById('chatContainer');
 const messageInput = document.getElementById('messageInput');
@@ -113,11 +137,10 @@ function setEmptyState() {
 }
 
 async function createNewChat() {
-    // 如果正在流式响应，先取消
-    if (isStreaming && currentAbortController) {
-        currentAbortController.abort();
-        isStreaming = false;
-        currentAbortController = null;
+    // 如果正在生成内容，阻止新建
+    if (isStreaming) {
+        showToast('正在生成内容，请稍后再新建对话');
+        return;
     }
     
     const newChatId = Date.now().toString();
@@ -267,21 +290,15 @@ function createChatListItem(chat) {
 }
 
 async function selectChat(chatId) {
+    // 如果正在生成内容，阻止切换
+    if (isStreaming) {
+        showToast('正在生成内容，请稍后再切换对话');
+        return;
+    }
+    
     const chat = window.FileStorage ? await FileStorage.getChat(chatId) : ChatStorage.getChat(chatId);
     if (!chat) return;
     
-    // 如果正在流式响应，先取消
-    if (isStreaming && currentAbortController) {
-        currentAbortController.abort();
-        isStreaming = false;
-        currentAbortController = null;
-    }
-    
-    // 保存当前对话的DOM状态
-    if (currentChatId && chatContainer.innerHTML) {
-        chatContainers.set(currentChatId, chatContainer.innerHTML);
-    }
-
     currentChatId = chatId;
     currentMessages = chat.messages;
     
@@ -290,23 +307,8 @@ async function selectChat(chatId) {
         item.classList.toggle('active', item.dataset.chatId === chatId);
     });
     
-    // 检查是否有保存的DOM状态
-    if (chatContainers.has(chatId)) {
-        // 恢复之前的DOM状态
-        chatContainer.innerHTML = chatContainers.get(chatId);
-        welcomeMessage.style.display = 'none';
-        
-        // 重新绑定思考区域的事件
-        const thinkingToggles = chatContainer.querySelectorAll('.thinking-toggle');
-        thinkingToggles.forEach(toggle => {
-            toggle.addEventListener('click', () => {
-                toggle.closest('.thinking-container').classList.toggle('expanded');
-            });
-        });
-    } else {
-        // 渲染消息
-        renderMessages();
-    }
+    // 渲染消息
+    renderMessages();
     
     // 更新输入框状态
     updateInputState();
@@ -544,9 +546,6 @@ async function sendMessage() {
     
     const chatIdAtStart = currentChatId;
     
-    // 标记这个对话正在生成
-    activeGenerations.set(chatIdAtStart, true);
-    
     currentMessages.push({ role: 'user', content: message });
     addMessageToUI('user', message);
     
@@ -650,7 +649,10 @@ async function sendMessage() {
                                 // 立即绑定展开/收起事件
                                 const toggleBtn = thinkingElement.querySelector('.thinking-toggle');
                                 toggleBtn.addEventListener('click', () => {
-                                    thinkingElement.classList.toggle('expanded');
+                                    // 只有在非激活状态下才允许点击
+                                    if (!thinkingElement.classList.contains('thinking-active')) {
+                                        thinkingElement.classList.toggle('expanded');
+                                    }
                                 });
                                 
                                 messageText.appendChild(thinkingElement);
@@ -696,6 +698,12 @@ async function sendMessage() {
                                         <polyline points="6 9 12 15 18 9"></polyline>
                                     </svg>
                                 `;
+                                
+                                // 重新绑定点击事件，因为 innerHTML 会移除原有的事件监听器
+                                const newToggleBtn = thinkingElement.querySelector('.thinking-toggle');
+                                newToggleBtn.addEventListener('click', () => {
+                                    thinkingElement.classList.toggle('expanded');
+                                });
                                 
                                 // 创建结果区域
                                 const resultDiv = document.createElement('div');
@@ -760,8 +768,7 @@ async function sendMessage() {
             messageText.innerHTML = marked.parse(assistantMessage.content);
         }
     } finally {
-        // 标记生成完成
-        activeGenerations.delete(chatIdAtStart);
+        // 生成完成
         
         // 生成完成后保存对话（无论是否切换）
         const chat = window.FileStorage ? await FileStorage.getChat(chatIdAtStart) : ChatStorage.getChat(chatIdAtStart);
@@ -797,25 +804,9 @@ async function sendMessage() {
             }
         }
         
-        // 保存最终的DOM状态
-        if (chatIdAtStart === currentChatId) {
-            chatContainers.set(chatIdAtStart, chatContainer.innerHTML);
-        } else {
-            // 后台生成完成，获取对应的消息元素并更新缓存
-            const tempContainer = document.createElement('div');
-            tempContainer.innerHTML = chatContainers.get(chatIdAtStart) || '';
-            
-            // 找到最后的助手消息并更新
-            const assistantMessages = tempContainer.querySelectorAll('.message.assistant');
-            if (assistantMessages.length > 0) {
-                const lastAssistantMsg = assistantMessages[assistantMessages.length - 1];
-                const msgText = lastAssistantMsg.querySelector('.message-text');
-                if (msgText) {
-                    processThinkingContent(msgText, assistantMessage.content);
-                }
-            }
-            
-            chatContainers.set(chatIdAtStart, tempContainer.innerHTML);
+        // 清除 abort controller
+        if (currentChatId === chatIdAtStart && currentAbortController) {
+            currentAbortController = null;
         }
     }
 }
