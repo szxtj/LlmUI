@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LLM Chat UI</title>
+    <title>Text2SQL Chat</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 </head>
@@ -14,14 +14,15 @@
         <div class="titlebar-drag-region">
             <div class="titlebar-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path
-                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
-                    </path>
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    <path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7"></path>
+                    <ellipse cx="12" cy="7" rx="8" ry="4"></ellipse>
+                    <path d="M4 12c0 2.21 3.582 4 8 4s8-1.79 8-4"></path>
+                    <path d="M8 2h8"></path>
+                    <path d="M9 2v5"></path>
+                    <path d="M15 2v5"></path>
                 </svg>
             </div>
-            <div class="titlebar-title">LLM Chat</div>
+            <div class="titlebar-title">Text2SQL Chat</div>
         </div>
         <div class="titlebar-controls">
             <button class="titlebar-button minimize-btn" id="minimizeBtn">
@@ -58,8 +59,8 @@
         <div class="main-content">
             <div class="chat-container" id="chatContainer">
                 <div class="welcome-message" id="welcomeMessage">
-                    <h1>欢迎使用 LLM Chat</h1>
-                    <p>开始一段新的对话吧</p>
+                    <h1>欢迎使用 Text2SQL Chat</h1>
+                    <p>开始与AI对话，轻松生成SQL查询</p>
                 </div>
             </div>
 

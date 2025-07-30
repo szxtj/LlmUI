@@ -1,7 +1,7 @@
 {
-  "name": "llm-ui",
+  "name": "text2sql-chat",
   "version": "1.0.0",
-  "description": "A ChatGPT-like interface for LM Studio",
+  "description": "A Text2SQL Chat interface for AI-powered SQL generation",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -9,9 +9,11 @@
   },
   "keywords": [
     "electron",
-    "llm",
+    "text2sql",
+    "sql",
     "chat",
-    "ai"
+    "ai",
+    "database"
   ],
   "author": "Your Name",
   "license": "MIT",
