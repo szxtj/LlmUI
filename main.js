@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
+const DatabaseHandler = require('./database-handler');
 
 let mainWindow;
 
@@ -70,6 +71,33 @@ ipcMain.handle('close-window', () => {
   if (mainWindow) {
     mainWindow.close();
   }
+});
+
+// 数据库相关IPC处理
+const dbHandler = new DatabaseHandler();
+
+ipcMain.handle('db-test-connection', async (event, connectionData) => {
+  return await dbHandler.testConnection(connectionData);
+});
+
+ipcMain.handle('db-connect', async (event, connectionData) => {
+  return await dbHandler.connect(connectionData);
+});
+
+ipcMain.handle('db-get-schema', async () => {
+  return await dbHandler.getSchemaInfo();
+});
+
+ipcMain.handle('db-get-data-dump', async (event, limit) => {
+  return await dbHandler.getDataDump(limit);
+});
+
+ipcMain.handle('db-disconnect', async () => {
+  return await dbHandler.disconnect();
+});
+
+ipcMain.handle('db-execute-query', async (event, query) => {
+  return await dbHandler.executeQuery(query);
 });
 
 app.whenReady().then(createWindow);

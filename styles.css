@@ -347,14 +347,16 @@ body::before {
 }
 
 .confirm-delete-btn {
-    color: var(--color-success);
-    background: rgba(81, 207, 102, 0.1);
-    border-color: var(--color-success);
+    color: var(--text-primary);
+    background: linear-gradient(135deg, var(--color-error) 0%, #dc2626 100%);
+    border-color: var(--color-error);
+    animation: pulse 2s infinite;
 }
 
 .confirm-delete-btn:hover {
-    background: rgba(81, 207, 102, 0.2);
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
     transform: scale(1.1);
+    box-shadow: 0 4px 16px rgba(255, 107, 107, 0.5);
 }
 
 .main-content {
@@ -632,7 +634,7 @@ body::before {
     margin: 0 auto;
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-md);
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
@@ -701,8 +703,8 @@ body::before {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-full);
     color: var(--text-secondary);
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: 48px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -711,6 +713,7 @@ body::before {
     margin-right: var(--space-sm);
     position: relative;
     overflow: hidden;
+    box-shadow: var(--shadow-button);
 }
 
 .db-icon-btn:hover {
@@ -718,6 +721,7 @@ body::before {
     border-color: var(--color-primary);
     color: var(--color-primary);
     transform: scale(1.05);
+    box-shadow: 0 8px 25px rgba(0, 212, 255, 0.3);
 }
 
 .db-icon-btn:active {
@@ -725,9 +729,27 @@ body::before {
 }
 
 .db-icon-btn.connected {
-    background: rgba(81, 207, 102, 0.1);
+    background: linear-gradient(135deg, var(--color-success) 0%, #40c057 100%);
     border-color: var(--color-success);
-    color: var(--color-success);
+    color: var(--text-primary);
+}
+
+.db-icon-btn.connected:hover {
+    background: linear-gradient(135deg, #40c057 0%, #37b24d 100%);
+    box-shadow: 0 8px 25px rgba(81, 207, 102, 0.5);
+}
+
+/* 确认断开状态 - 红色背景 */
+.db-icon-btn.confirming {
+    background: linear-gradient(135deg, var(--color-error) 0%, #dc2626 100%);
+    border-color: var(--color-error);
+    color: var(--text-primary);
+    animation: pulse 2s infinite;
+}
+
+.db-icon-btn.confirming:hover {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5);
 }
 
 .send-btn::before {
@@ -1105,7 +1127,7 @@ body::before {
     display: flex;
     flex-direction: column;
     align-items: center;
-    z-index: 1000;
+    z-index: 3000;
     pointer-events: none;
 }
 
@@ -1364,8 +1386,8 @@ body::before {
     }
     
     .db-icon-btn {
-        width: 32px;
-        height: 32px;
+        width: 40px;
+        height: 40px;
     }
     
     .welcome-message h1 {
@@ -1423,8 +1445,8 @@ body::before {
     }
     
     .db-icon-btn {
-        width: 30px;
-        height: 30px;
+        width: 36px;
+        height: 36px;
         margin-right: var(--space-xs);
     }
     
@@ -2079,7 +2101,7 @@ button,
 
 /* 修复可能的z-index问题 */
 .toast-container {
-    z-index: 1000;
+    z-index: 3000;
 }
 
 .sidebar {
@@ -2233,6 +2255,62 @@ input[type="number"] {
 
 .form-group input::placeholder {
     color: var(--text-tertiary);
+}
+
+/* 修复select和option的样式 */
+.form-group select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg width='14' height='8' viewBox='0 0 14 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M1 1L7 7L13 1' stroke='%238080ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right var(--space-md) center;
+    padding-right: calc(var(--space-md) * 3);
+}
+
+.form-group select option {
+    background: #1a1a2e;
+    color: #ffffff;
+    padding: var(--space-sm);
+}
+
+.form-group select option:hover,
+.form-group select option:focus,
+.form-group select option:checked {
+    background: #2d2d4e;
+    color: #00d4ff;
+}
+
+/* 修复下拉列表在Webkit浏览器中的样式 */
+.form-group select::-webkit-select-dropdown {
+    background: #1a1a2e;
+    border: 1px solid var(--glass-border);
+}
+
+/* 修复Firefox中的下拉列表样式 */
+@-moz-document url-prefix() {
+    .form-group select option {
+        background-color: #1a1a2e;
+        color: #ffffff;
+    }
+    
+    .form-group select option:hover {
+        background-color: #2d2d4e;
+    }
+}
+
+/* 为select元素设置聚焦样式 */
+.form-group select optgroup {
+    background: #0f0f1f;
+    color: var(--text-secondary);
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* 确保禁用的选项显示正确 */
+.form-group select option:disabled {
+    color: var(--text-tertiary);
+    opacity: 0.5;
 }
 
 /* 测试连接按钮 */

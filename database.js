@@ -4,6 +4,9 @@ class DatabaseManager {
         this.isConnected = false;
         this.connectionInfo = null;
         this.schemaInfo = null;
+        this.dataDump = null;
+        this.isConfirmingDisconnect = false;
+        this.disconnectTimeout = null;
         this.init();
     }
 
@@ -20,9 +23,20 @@ class DatabaseManager {
         const confirmBtn = document.getElementById('confirmConnection');
         const dbForm = document.getElementById('dbConnectionForm');
 
-        // 打开数据库连接模态框
+        // 打开数据库连接模态框或断开连接
         dbConnectBtn.addEventListener('click', () => {
-            this.openModal();
+            if (this.isConnected) {
+                if (this.isConfirmingDisconnect) {
+                    // 第二次点击，执行断开
+                    this.disconnectFromCurrentChat();
+                } else {
+                    // 第一次点击，显示确认状态
+                    this.showDisconnectConfirmation();
+                }
+            } else {
+                // 如果未连接，打开连接模态框
+                this.openModal();
+            }
         });
 
         // 关闭模态框
@@ -119,28 +133,32 @@ class DatabaseManager {
         testBtn.disabled = true;
 
         try {
-            // 模拟连接测试（实际应用中需要后端API）
-            const databases = await this.simulateConnectionTest(connectionData);
+            // 使用真实的数据库连接测试
+            const result = await window.electronAPI.testDBConnection(connectionData);
 
-            // 连接成功
-            testBtn.textContent = '连接成功';
-            testBtn.className = 'test-btn success';
+            if (result.success) {
+                // 连接成功
+                testBtn.textContent = '连接成功';
+                testBtn.className = 'test-btn success';
 
-            // 填充数据库列表
-            dbNameSelect.innerHTML = '<option value="">请选择数据库</option>';
-            databases.forEach(db => {
-                const option = document.createElement('option');
-                option.value = db;
-                option.textContent = db;
-                dbNameSelect.appendChild(option);
-            });
+                // 填充数据库列表
+                dbNameSelect.innerHTML = '<option value="">请选择数据库</option>';
+                result.databases.forEach(db => {
+                    const option = document.createElement('option');
+                    option.value = db;
+                    option.textContent = db;
+                    dbNameSelect.appendChild(option);
+                });
 
-            // 启用确认按钮
-            dbNameSelect.addEventListener('change', () => {
-                confirmBtn.disabled = !dbNameSelect.value;
-            });
+                // 启用确认按钮
+                dbNameSelect.addEventListener('change', () => {
+                    confirmBtn.disabled = !dbNameSelect.value;
+                });
 
-            showToast('数据库连接测试成功', 'info');
+                showToast('数据库连接测试成功', 'info');
+            } else {
+                throw new Error(result.error);
+            }
 
         } catch (error) {
             testBtn.textContent = '连接失败';
@@ -174,13 +192,41 @@ class DatabaseManager {
         }
 
         try {
+            // 连接到数据库
+            const connectResult = await window.electronAPI.connectDB({
+                ...connectionData,
+                database: dbName
+            });
+
+            if (!connectResult.success) {
+                throw new Error(connectResult.error);
+            }
+
             // 获取数据库结构
-            const schemaInfo = await this.getSchemaInfo(connectionData, dbName);
+            const schemaResult = await window.electronAPI.getDBSchema();
+
+            if (!schemaResult.success) {
+                throw new Error(schemaResult.error);
+            }
+
+            // 获取数据库数据转储（每个表最多50行示例数据）
+            const dataDumpResult = await window.electronAPI.getDBDataDump(50);
+
+            if (!dataDumpResult.success) {
+                throw new Error(dataDumpResult.error);
+            }
+
+            // 立即断开数据库连接（已经获取了数据）
+            await window.electronAPI.disconnectDB();
 
             // 保存连接信息
             this.connectionInfo = { ...connectionData, database: dbName };
-            this.schemaInfo = schemaInfo;
+            this.schemaInfo = schemaResult.schemaInfo;
+            this.dataDump = dataDumpResult.dataDump;
             this.isConnected = true;
+
+            // 保存数据库信息到当前对话
+            this.saveDatabaseInfoToCurrentChat();
 
             // 更新UI状态
             this.updateConnectionStatus();
@@ -188,7 +234,7 @@ class DatabaseManager {
             // 关闭模态框
             this.closeModal();
 
-            showToast(`已连接到数据库: ${dbName}`, 'info');
+            showToast(`已获取数据库数据: ${dbName}`, 'info');
 
         } catch (error) {
             showToast(`连接失败: ${error.message}`, 'warning');
@@ -239,20 +285,55 @@ class DatabaseManager {
     updateConnectionStatus() {
         const dbConnectBtn = document.getElementById('dbConnectBtn');
 
-        if (this.isConnected) {
-            dbConnectBtn.classList.add('connected');
+        // 如果没有选中对话，禁用按钮
+        if (!window.currentChatId) {
+            dbConnectBtn.disabled = true;
+            dbConnectBtn.classList.remove('connected');
+            dbConnectBtn.classList.remove('confirming');
+            dbConnectBtn.title = '请先选择或新建对话';
             dbConnectBtn.innerHTML = `
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
                     <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
-                    <polyline points="9 12 12 15 22 5"></polyline>
                 </svg>
-                已连接: ${this.connectionInfo.database}
+            `;
+            return;
+        }
+
+        // 有选中对话时，启用按钮
+        dbConnectBtn.disabled = false;
+
+        if (this.isConfirmingDisconnect) {
+            // 确认断开状态 - 红色背景，勾号图标
+            dbConnectBtn.classList.remove('connected');
+            dbConnectBtn.classList.add('confirming');
+            dbConnectBtn.title = '确认断开连接';
+            dbConnectBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            `;
+        } else if (this.isConnected) {
+            // 已连接状态 - 绿色背景，数据库图标
+            dbConnectBtn.classList.add('connected');
+            dbConnectBtn.classList.remove('confirming');
+            dbConnectBtn.title = `已连接: ${this.connectionInfo.database}（点击断开）`;
+            dbConnectBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                </svg>
             `;
         } else {
+            // 未连接状态 - 默认样式，数据库图标
             dbConnectBtn.classList.remove('connected');
+            dbConnectBtn.classList.remove('confirming');
+            dbConnectBtn.title = '连接数据库';
             dbConnectBtn.innerHTML = `
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -260,7 +341,6 @@ class DatabaseManager {
                     <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
                 </svg>
-                连接数据库
             `;
         }
     }
@@ -276,37 +356,187 @@ class DatabaseManager {
 
     // 获取数据库结构的SQL提示词
     getSchemaPrompt() {
-        if (!this.isConnected || !this.schemaInfo) {
+        if (!this.isConnected || !this.dataDump) {
             return '';
         }
 
-        let prompt = `\n\n=== 数据库结构信息 ===\n`;
-        prompt += `数据库名: ${this.schemaInfo.database}\n\n`;
+        let prompt = `\n\n=== 数据库信息 ===\n`;
+        prompt += `数据库名: ${this.dataDump.database}\n\n`;
 
-        this.schemaInfo.tables.forEach(table => {
-            prompt += `表名: ${table.name}\n`;
+        this.dataDump.tables.forEach(table => {
+            prompt += `表名: ${table.name} (共${table.totalRows}条记录，以下展示前${table.sampleSize}条)\n`;
             prompt += `字段:\n`;
             table.columns.forEach(column => {
                 prompt += `  - ${column.name}: ${column.type}`;
                 if (column.key === 'PRI') prompt += ' (主键)';
                 if (column.key === 'UNI') prompt += ' (唯一)';
                 if (column.key === 'MUL') prompt += ' (索引)';
-                if (column.extra) prompt += ` ${column.extra}`;
                 prompt += `\n`;
             });
+            
+            // 添加示例数据
+            if (table.data && table.data.length > 0) {
+                prompt += `\n示例数据:\n`;
+                
+                // 创建表格形式的数据展示
+                const columnNames = Object.keys(table.data[0]);
+                prompt += columnNames.join(' | ') + '\n';
+                prompt += columnNames.map(() => '---').join(' | ') + '\n';
+                
+                table.data.forEach(row => {
+                    const values = columnNames.map(col => {
+                        const value = row[col];
+                        if (value === null) return 'NULL';
+                        if (typeof value === 'string' && value.length > 50) {
+                            return value.substring(0, 47) + '...';
+                        }
+                        return String(value);
+                    });
+                    prompt += values.join(' | ') + '\n';
+                });
+            }
             prompt += `\n`;
         });
 
-        prompt += `请基于以上数据库结构生成SQL查询语句。\n\n`;
+        prompt += `\n基于以上数据库信息，请回答用户关于数据的问题。你可以分析数据、提供统计信息、解释数据关系等。\n\n`;
         return prompt;
     }
 
     // 断开连接
-    disconnect() {
+    async disconnect() {
+        try {
+            await window.electronAPI.disconnectDB();
+            this.isConnected = false;
+            this.connectionInfo = null;
+            this.schemaInfo = null;
+            this.dataDump = null;
+            this.updateConnectionStatus();
+            showToast('已断开数据库连接', 'info');
+        } catch (error) {
+            showToast(`断开连接失败: ${error.message}`, 'warning');
+        }
+    }
+    
+    // 执行SQL查询
+    async executeQuery(query) {
+        if (!this.isConnected) {
+            showToast('请先连接数据库', 'warning');
+            return null;
+        }
+        
+        try {
+            const result = await window.electronAPI.executeQuery(query);
+            if (result.success) {
+                return result;
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error) {
+            showToast(`查询执行失败: ${error.message}`, 'warning');
+            return null;
+        }
+    }
+
+    // 保存数据库信息到当前对话
+    saveDatabaseInfoToCurrentChat() {
+        if (!window.currentChatId) return;
+
+        const chat = ChatStorage.getChat(window.currentChatId);
+        if (!chat) return;
+
+        ChatStorage.saveChat({
+            ...chat,
+            databaseInfo: {
+                connectionInfo: this.connectionInfo,
+                schemaInfo: this.schemaInfo,
+                dataDump: this.dataDump
+            }
+        });
+    }
+
+    // 从当前对话加载数据库信息
+    loadDatabaseInfoFromCurrentChat() {
+        // 重置确认状态
+        this.isConfirmingDisconnect = false;
+        if (this.disconnectTimeout) {
+            clearTimeout(this.disconnectTimeout);
+            this.disconnectTimeout = null;
+        }
+
+        if (!window.currentChatId) {
+            this.clearDatabaseInfo();
+            return;
+        }
+
+        const chat = ChatStorage.getChat(window.currentChatId);
+        if (!chat || !chat.databaseInfo) {
+            this.clearDatabaseInfo();
+            return;
+        }
+
+        this.connectionInfo = chat.databaseInfo.connectionInfo;
+        this.schemaInfo = chat.databaseInfo.schemaInfo;
+        this.dataDump = chat.databaseInfo.dataDump;
+        this.isConnected = true;
+        this.updateConnectionStatus();
+    }
+
+    // 清除数据库信息
+    clearDatabaseInfo() {
         this.isConnected = false;
         this.connectionInfo = null;
         this.schemaInfo = null;
+        this.dataDump = null;
+        this.isConfirmingDisconnect = false;
+        if (this.disconnectTimeout) {
+            clearTimeout(this.disconnectTimeout);
+            this.disconnectTimeout = null;
+        }
         this.updateConnectionStatus();
+    }
+
+    // 显示断开确认状态
+    showDisconnectConfirmation() {
+        this.isConfirmingDisconnect = true;
+        this.updateConnectionStatus();
+
+        // 清除之前的超时
+        if (this.disconnectTimeout) {
+            clearTimeout(this.disconnectTimeout);
+        }
+
+        // 3秒后自动恢复
+        this.disconnectTimeout = setTimeout(() => {
+            if (this.isConfirmingDisconnect) {
+                this.isConfirmingDisconnect = false;
+                this.updateConnectionStatus();
+            }
+        }, 3000);
+    }
+
+    // 手动断开当前对话的数据库连接
+    disconnectFromCurrentChat() {
+        if (!window.currentChatId) return;
+
+        const chat = ChatStorage.getChat(window.currentChatId);
+        if (!chat) return;
+
+        // 清除对话中的数据库信息
+        ChatStorage.saveChat({
+            ...chat,
+            databaseInfo: null
+        });
+
+        // 清除本地状态
+        this.clearDatabaseInfo();
+        
+        // 重置确认状态
+        this.isConfirmingDisconnect = false;
+        if (this.disconnectTimeout) {
+            clearTimeout(this.disconnectTimeout);
+            this.disconnectTimeout = null;
+        }
+        
         showToast('已断开数据库连接', 'info');
     }
 }

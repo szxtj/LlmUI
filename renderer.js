@@ -207,6 +207,7 @@ function updateInputState() {
 function setEmptyState() {
     currentChatId = null;
     currentMessages = [];
+    window.currentChatId = null;
 
     // 清空聊天容器
     chatContainer.innerHTML = '';
@@ -225,6 +226,11 @@ function setEmptyState() {
 
     // 更新输入框状态
     updateInputState();
+
+    // 更新数据库连接按钮状态
+    if (window.dbManager) {
+        window.dbManager.updateConnectionStatus();
+    }
 }
 
 function createNewChat() {
@@ -237,6 +243,7 @@ function createNewChat() {
     const newChatId = Date.now().toString();
     currentChatId = newChatId;
     currentMessages = [];
+    window.currentChatId = newChatId;
 
     // 清空聊天容器
     chatContainer.innerHTML = '';
@@ -272,6 +279,11 @@ function createNewChat() {
     setTimeout(() => {
         messageInput.focus();
     }, 100);
+
+    // 清空数据库信息（新对话没有数据库连接）
+    if (window.dbManager) {
+        window.dbManager.clearDatabaseInfo();
+    }
 }
 
 function loadChatListWithoutAutoSelect() {
@@ -401,6 +413,7 @@ function selectChat(chatId) {
 
     currentChatId = chatId;
     currentMessages = chat.messages;
+    window.currentChatId = chatId;
 
     // 更新对话列表的选中状态
     document.querySelectorAll('.chat-item').forEach(item => {
@@ -417,6 +430,11 @@ function selectChat(chatId) {
     setTimeout(() => {
         messageInput.focus();
     }, 50);
+
+    // 加载该对话的数据库信息
+    if (window.dbManager) {
+        window.dbManager.loadDatabaseInfoFromCurrentChat();
+    }
 }
 
 // 显示删除确认按钮
