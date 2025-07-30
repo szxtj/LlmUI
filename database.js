@@ -22,6 +22,13 @@ class DatabaseManager {
         const cancelBtn = document.getElementById('cancelConnection');
         const confirmBtn = document.getElementById('confirmConnection');
         const dbForm = document.getElementById('dbConnectionForm');
+        
+        // 自定义下拉框相关元素
+        const customSelect = document.getElementById('customDbSelect');
+        const customSelectTrigger = customSelect.querySelector('.custom-select-trigger');
+        const customOptions = document.getElementById('dbOptions');
+        const dbSelectText = document.getElementById('dbSelectText');
+        const dbNameSelect = document.getElementById('dbName');
 
         // 打开数据库连接模态框或断开连接
         dbConnectBtn.addEventListener('click', () => {
@@ -102,6 +109,49 @@ class DatabaseManager {
                 this.resetConnectionState();
             });
         });
+        
+        // 自定义下拉框事件
+        customSelectTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            customSelect.classList.toggle('open');
+        });
+        
+        // 点击外部关闭下拉框
+        document.addEventListener('click', (e) => {
+            if (!customSelect.contains(e.target)) {
+                customSelect.classList.remove('open');
+            }
+        });
+        
+        // 选项点击事件（通过事件委托）
+        customOptions.addEventListener('click', (e) => {
+            const option = e.target.closest('.custom-option');
+            if (option) {
+                const value = option.dataset.value;
+                const text = option.textContent;
+                
+                // 更新显示文本
+                dbSelectText.textContent = text;
+                
+                // 更新隐藏的select值
+                dbNameSelect.value = value;
+                
+                // 更新选中状态
+                customOptions.querySelectorAll('.custom-option').forEach(opt => {
+                    opt.classList.remove('selected');
+                });
+                option.classList.add('selected');
+                
+                // 关闭下拉框
+                customSelect.classList.remove('open');
+                
+                // 触发change事件
+                dbNameSelect.dispatchEvent(new Event('change'));
+                
+                // 启用/禁用确认按钮
+                confirmBtn.disabled = !value;
+            }
+        });
     }
 
     openModal() {
@@ -122,9 +172,13 @@ class DatabaseManager {
         const dbNameSelect = document.getElementById('dbName');
         const testBtn = document.getElementById('testConnection');
         const confirmBtn = document.getElementById('confirmConnection');
+        const dbSelectText = document.getElementById('dbSelectText');
+        const customOptions = document.getElementById('dbOptions');
 
         // 重置数据库选择
         dbNameSelect.innerHTML = '<option value="">请先连接服务器</option>';
+        dbSelectText.textContent = '请先连接服务器';
+        customOptions.innerHTML = '';
 
         // 重置按钮状态
         testBtn.textContent = '测试连接';
@@ -141,6 +195,12 @@ class DatabaseManager {
         testBtn.className = 'test-btn';
         confirmBtn.disabled = true;
         dbNameSelect.innerHTML = '<option value="">请先连接服务器</option>';
+        
+        // 重置自定义下拉框
+        const dbSelectText = document.getElementById('dbSelectText');
+        const customOptions = document.getElementById('dbOptions');
+        if (dbSelectText) dbSelectText.textContent = '请先连接服务器';
+        if (customOptions) customOptions.innerHTML = '';
     }
 
     async testConnection() {
@@ -172,11 +232,26 @@ class DatabaseManager {
 
                 // 填充数据库列表
                 dbNameSelect.innerHTML = '<option value="">请选择数据库</option>';
+                
+                // 清空自定义选项
+                const customOptions = document.getElementById('dbOptions');
+                const dbSelectText = document.getElementById('dbSelectText');
+                customOptions.innerHTML = '';
+                dbSelectText.textContent = '请选择数据库';
+                
                 result.databases.forEach(db => {
+                    // 原生select选项
                     const option = document.createElement('option');
                     option.value = db;
                     option.textContent = db;
                     dbNameSelect.appendChild(option);
+                    
+                    // 自定义选项
+                    const customOption = document.createElement('div');
+                    customOption.className = 'custom-option';
+                    customOption.dataset.value = db;
+                    customOption.textContent = db;
+                    customOptions.appendChild(customOption);
                 });
 
                 // 启用确认按钮

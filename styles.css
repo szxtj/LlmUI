@@ -6,6 +6,7 @@
     --color-success: #51cf66;
     --color-warning: #ffd43b;
     --color-error: #ff6b6b;
+    --color-background: #1a1a2e;
 
     /* 背景渐变 */
     --bg-gradient: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
@@ -2328,6 +2329,7 @@ input[type="number"] {
     padding: var(--space-md);
     font-size: 14px;
     transition: all var(--duration-normal) var(--easing-smooth);
+    backdrop-filter: blur(10px);
 }
 
 .form-group input:focus,
@@ -2346,49 +2348,199 @@ input[type="number"] {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg width='14' height='8' viewBox='0 0 14 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M1 1L7 7L13 1' stroke='%238080ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    background-color: rgba(26, 26, 46, 0.95) !important;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg width='14' height='8' viewBox='0 0 14 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M1 1L7 7L13 1' stroke='%2300d4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
     background-repeat: no-repeat;
     background-position: right var(--space-md) center;
     padding-right: calc(var(--space-md) * 3);
+    cursor: pointer;
 }
 
-.form-group select option {
-    background: #1a1a2e;
-    color: #ffffff;
-    padding: var(--space-sm);
+/* 自定义下拉选择器样式 */
+.custom-select-wrapper {
+    position: relative;
+    width: 100%;
 }
 
-.form-group select option:hover,
-.form-group select option:focus,
-.form-group select option:checked {
-    background: #2d2d4e;
-    color: #00d4ff;
+.custom-select {
+    position: relative;
+    width: 100%;
+}
+
+.custom-select-trigger {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-md);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all var(--duration-normal) var(--easing-smooth);
+    backdrop-filter: blur(10px);
+}
+
+.custom-select-trigger:hover {
+    border-color: var(--color-primary);
+    background: rgba(0, 212, 255, 0.05);
+}
+
+.custom-select.open .custom-select-trigger {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2);
+}
+
+.select-arrow {
+    color: var(--color-primary);
+    transition: transform var(--duration-normal) var(--easing-smooth);
+}
+
+.custom-select.open .select-arrow {
+    transform: rotate(180deg);
+}
+
+.custom-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    background: rgba(26, 26, 46, 0.98);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    max-height: 200px;
+    overflow-y: auto;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all var(--duration-normal) var(--easing-smooth);
+    z-index: 1000;
+}
+
+.custom-select.open .custom-options {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.custom-option {
+    padding: var(--space-md);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--easing-smooth);
+    position: relative;
+    overflow: hidden;
+}
+
+.custom-option:hover {
+    background: rgba(0, 212, 255, 0.1);
+    color: var(--color-primary);
+    padding-left: calc(var(--space-md) + 4px);
+}
+
+.custom-option.selected {
+    background: rgba(0, 212, 255, 0.15);
+    color: var(--color-primary);
+}
+
+.custom-option:not(:last-child) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* 自定义滚动条 */
+.custom-options::-webkit-scrollbar {
+    width: 6px;
+}
+
+.custom-options::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-options::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+}
+
+.custom-options::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* 使用属性选择器增加优先级 */
+select[id="dbName"] {
+    width: 100%;
+    background-color: rgba(26, 26, 46, 0.95) !important;
+    background-image: none !important;
+}
+
+select[id="dbName"]:focus {
+    background-color: rgba(26, 26, 46, 0.98) !important;
+}
+
+/* Windows系统下的选项样式 */
+select[id="dbName"] option {
+    background-color: #1a1a2e !important;
+    color: #ffffff !important;
+    padding: 10px !important;
+}
+
+select[id="dbName"] option:hover,
+select[id="dbName"] option:checked,
+select[id="dbName"] option:focus {
+    background: linear-gradient(to right, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.1)) !important;
+    color: #00d4ff !important;
 }
 
 /* 修复下拉列表在Webkit浏览器中的样式 */
-.form-group select::-webkit-select-dropdown {
-    background: #1a1a2e;
-    border: 1px solid var(--glass-border);
+.form-group select::-webkit-scrollbar {
+    width: 6px;
+}
+
+.form-group select::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.form-group select::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
 }
 
 /* 修复Firefox中的下拉列表样式 */
 @-moz-document url-prefix() {
-    .form-group select option {
-        background-color: #1a1a2e;
-        color: #ffffff;
+    select[id="dbName"] {
+        background-color: rgba(26, 26, 46, 0.95) !important;
+    }
+    
+    select[id="dbName"] option {
+        background-color: #1a1a2e !important;
+        color: #ffffff !important;
     }
 
-    .form-group select option:hover {
-        background-color: #2d2d4e;
+    select[id="dbName"] option:hover,
+    select[id="dbName"] option:checked {
+        background-color: #2d2d4e !important;
+        color: #00d4ff !important;
+    }
+}
+
+/* Chrome/Edge 下拉框样式 */
+@media screen and (-webkit-min-device-pixel-ratio:0) {
+    select[id="dbName"] {
+        background-color: rgba(26, 26, 46, 0.95) !important;
     }
 }
 
 /* 为select元素设置聚焦样式 */
 .form-group select optgroup {
-    background: #0f0f1f;
+    background: var(--glass-bg);
     color: var(--text-secondary);
     font-style: normal;
     font-weight: 600;
+    border-top: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--glass-border);
 }
 
 /* 确保禁用的选项显示正确 */

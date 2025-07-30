@@ -66,9 +66,23 @@
                     </div>
                     <div class="form-group">
                         <label for="dbName">数据库名</label>
-                        <select id="dbName">
-                            <option value="">请先连接服务器</option>
-                        </select>
+                        <div class="custom-select-wrapper">
+                            <div class="custom-select" id="customDbSelect">
+                                <div class="custom-select-trigger">
+                                    <span id="dbSelectText">请先连接服务器</span>
+                                    <svg class="select-arrow" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                                        <path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </div>
+                                <div class="custom-options" id="dbOptions">
+                                    <!-- 选项将通过JS动态添加 -->
+                                </div>
+                            </div>
+                            <!-- 隐藏的原生select用于表单提交 -->
+                            <select id="dbName" style="display: none;">
+                                <option value="">请先连接服务器</option>
+                            </select>
+                        </div>
                         <button type="button" id="testConnection" class="test-btn">测试连接</button>
                     </div>
                     <div class="form-actions">
