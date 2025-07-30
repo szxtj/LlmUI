@@ -373,22 +373,7 @@ body::before {
     position: relative;
 }
 
-.chat-container::-webkit-scrollbar {
-    width: 6px;
-}
-
-.chat-container::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.chat-container::-webkit-scrollbar-thumb {
-    background: var(--glass-border);
-    border-radius: var(--radius-full);
-}
-
-.chat-container::-webkit-scrollbar-thumb:hover {
-    background: var(--glass-hover);
-}
+/* 聊天容器使用全局滚动条样式 */
 
 .welcome-message {
     text-align: center;
@@ -887,7 +872,8 @@ body::before {
 
 /* 全局滚动条样式 */
 ::-webkit-scrollbar {
-    width: 8px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -895,15 +881,16 @@ body::before {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-full);
-    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--glass-hover);
-    box-shadow: 0 0 10px rgba(0, 212, 255, 0.2);
+    background: rgba(255, 255, 255, 0.3);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 /* 思考内容样式 */
