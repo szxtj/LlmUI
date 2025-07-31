@@ -58,7 +58,7 @@ function init() {
     // 加载对话列表但不自动选择
     loadChatListWithoutAutoSelect();
 
-    // 使用事件委托处理思考内容的点击事件
+    // 使用事件委托处理思考内容和提示词的点击事件
     chatContainer.addEventListener('click', (e) => {
         const thinkingToggle = e.target.closest('.thinking-toggle');
         if (thinkingToggle) {
@@ -67,6 +67,16 @@ function init() {
             const thinkingContainer = thinkingToggle.closest('.thinking-container');
             if (thinkingContainer) {
                 thinkingContainer.classList.toggle('expanded');
+            }
+        }
+        
+        const promptToggle = e.target.closest('.prompt-toggle');
+        if (promptToggle) {
+            e.preventDefault();
+            e.stopPropagation();
+            const promptContainer = promptToggle.closest('.prompt-container');
+            if (promptContainer) {
+                promptContainer.classList.toggle('expanded');
             }
         }
     });
@@ -497,7 +507,9 @@ function renderMessages() {
     } else {
         welcomeMessage.style.display = 'none';
         currentMessages.forEach(msg => {
-            addMessageToUI(msg.role, msg.content, false);
+            // 如果是用户消息且有原始内容，显示原始内容
+            const displayContent = msg.role === 'user' && msg.originalContent ? msg.originalContent : msg.content;
+            addMessageToUI(msg.role, displayContent, false, msg.databaseInfo);
         });
     }
 
@@ -516,6 +528,44 @@ function scrollToBottomIfNeeded() {
     if (shouldAutoScroll()) {
         chatContainer.scrollTop = chatContainer.scrollHeight;
     }
+}
+
+// 创建提示词容器（用于用户消息中的数据库提示词）
+function createPromptContainer(messageElement, userContent, databaseInfo) {
+    messageElement.innerHTML = '';
+    
+    // 显示用户消息
+    const userContentDiv = document.createElement('div');
+    userContentDiv.className = 'user-content';
+    userContentDiv.textContent = userContent;
+    messageElement.appendChild(userContentDiv);
+    
+    // 创建提示词容器
+    const promptDiv = document.createElement('div');
+    promptDiv.className = 'prompt-container';
+    promptDiv.innerHTML = `
+        <button class="prompt-toggle">
+            <svg class="prompt-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>已连接: ${databaseInfo.host} / ${databaseInfo.database}</span>
+            <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </button>
+        <div class="prompt-content">
+            <pre>${escapeHtml(databaseInfo.schemaPrompt)}</pre>
+        </div>
+    `;
+    
+    messageElement.appendChild(promptDiv);
+}
+
+// HTML转义函数
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 
 
@@ -628,7 +678,7 @@ function createThinkingElement(thinkingContent) {
     return thinkingDiv;
 }
 
-function addMessageToUI(role, content, isStreaming = false) {
+function addMessageToUI(role, content, isStreaming = false, databaseInfo = null) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${role}`;
 
@@ -657,6 +707,9 @@ function addMessageToUI(role, content, isStreaming = false) {
     if (role === 'assistant' && !isStreaming) {
         // 处理历史消息中的思考内容
         processThinkingContent(messageText, content);
+    } else if (role === 'user' && databaseInfo) {
+        // 用户消息且有数据库信息，创建可折叠的提示词显示
+        createPromptContainer(messageText, content, databaseInfo);
     } else {
         // 用户消息或流式响应中
         messageText.textContent = content;
@@ -693,14 +746,26 @@ async function sendMessage() {
 
     // 构建用户消息，如果连接了数据库则添加结构信息
     let userMessage = message;
+    let databaseInfo = null;
     if (window.dbManager && window.dbManager.isConnected) {
         const schemaPrompt = window.dbManager.getSchemaPrompt();
         userMessage = message + schemaPrompt;
+        databaseInfo = {
+            host: window.dbManager.connectionInfo.host,
+            database: window.dbManager.connectionInfo.database,
+            schemaPrompt: schemaPrompt
+        };
     }
 
-    currentMessages.push({ role: 'user', content: userMessage });
+    // 存储消息时包含原始内容和数据库信息
+    currentMessages.push({ 
+        role: 'user', 
+        content: userMessage,
+        originalContent: message,
+        databaseInfo: databaseInfo
+    });
     // UI中只显示用户输入的原始消息
-    addMessageToUI('user', message);
+    addMessageToUI('user', message, false, databaseInfo);
 
     const assistantMessage = { role: 'assistant', content: '' };
     currentMessages.push(assistantMessage);

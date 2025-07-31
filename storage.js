@@ -75,7 +75,13 @@ const ChatStorage = {
         
         chat.messages.forEach(msg => {
             if (msg.role === 'user') {
-                markdown += `### 用户\n${msg.content}\n\n`;
+                // 导出时显示原始消息，如果有数据库信息则注明
+                const displayContent = msg.originalContent || msg.content;
+                markdown += `### 用户\n${displayContent}\n`;
+                if (msg.databaseInfo) {
+                    markdown += `*[已连接数据库: ${msg.databaseInfo.host} / ${msg.databaseInfo.database}]*\n`;
+                }
+                markdown += `\n`;
             } else {
                 markdown += `### 助手\n${msg.content}\n\n`;
             }

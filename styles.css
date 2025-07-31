@@ -2629,3 +2629,111 @@ input[type="number"] {
         width: 100%;
     }
 }
+
+/* 提示词容器样式 */
+.prompt-container {
+    margin-top: var(--space-sm);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.prompt-container:hover {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
+}
+
+.prompt-toggle {
+    width: 100%;
+    padding: var(--space-sm) var(--space-md);
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: 13px;
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.prompt-toggle:hover {
+    background: rgba(81, 207, 102, 0.05);
+    color: var(--text-primary);
+}
+
+.prompt-check {
+    color: var(--color-success);
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 4px rgba(81, 207, 102, 0.3));
+}
+
+.prompt-toggle .toggle-arrow {
+    margin-left: auto;
+    color: var(--text-tertiary);
+    transition: transform var(--duration-normal) var(--easing-smooth);
+}
+
+.prompt-container.expanded .toggle-arrow {
+    transform: rotate(180deg);
+    color: var(--text-secondary);
+}
+
+.prompt-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height var(--duration-normal) var(--easing-smooth);
+    padding: 0 var(--space-md);
+    font-size: 12px;
+}
+
+.prompt-container.expanded .prompt-content {
+    max-height: 300px;
+    padding: var(--space-md);
+    overflow-y: auto;
+    border-top: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.prompt-content pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.2);
+    padding: var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+}
+
+.prompt-toggle * {
+    pointer-events: none;
+}
+
+/* 用户消息内容样式 */
+.user-content {
+    margin-bottom: var(--space-xs);
+}
+
+/* 自定义滚动条 */
+.prompt-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.prompt-content::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.prompt-content::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+}
+
+.prompt-content::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
