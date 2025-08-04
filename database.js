@@ -108,9 +108,34 @@ class DatabaseManager {
         const inputs = ['dbHost', 'dbPort', 'dbUser', 'dbPassword'];
         inputs.forEach(id => {
             const input = document.getElementById(id);
+            
+            // 处理默认值的focus和blur事件
+            if (id === 'dbUser' || id === 'dbPassword') {
+                const defaultValue = 'root';
+                
+                // 聚焦时，如果是默认值就清空
+                input.addEventListener('focus', () => {
+                    if (input.value === defaultValue && input.classList.contains('default-value')) {
+                        input.value = '';
+                        input.classList.remove('default-value');
+                    }
+                });
+                
+                // 失焦时，如果为空就恢复默认值
+                input.addEventListener('blur', () => {
+                    if (input.value.trim() === '') {
+                        input.value = defaultValue;
+                        input.classList.add('default-value');
+                    } else {
+                        input.classList.remove('default-value');
+                    }
+                });
+            }
+            
             input.addEventListener('input', () => {
                 // 清除错误状态
                 input.classList.remove('error');
+                input.classList.remove('default-value');
                 this.resetConnectionState();
             });
         });

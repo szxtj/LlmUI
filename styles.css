@@ -106,33 +106,63 @@ body.light-mode .chat-item:hover {
 
 body.light-mode .chat-item.active {
     background: #e7f1ff;
-    border-color: #0066cc;
+    border-color: var(--color-primary);
+    border-width: 2px;
 }
 
 body.light-mode .new-chat-btn {
-    background: #0066cc;
+    background: linear-gradient(135deg, #0066cc 0%, #0056b3 100%);
     border-color: #0056b3;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 16px rgba(0, 102, 204, 0.3);
     color: white;
 }
 
+body.light-mode .new-chat-btn:hover {
+    background: linear-gradient(135deg, #0056b3 0%, #004c99 100%);
+    transform: translateX(4px);
+    box-shadow: 0 6px 24px rgba(0, 102, 204, 0.4);
+}
+
 body.light-mode .message.user .message-text {
-    background: #0066cc;
+    background: linear-gradient(135deg, #0066cc 0%, #0056b3 100%);
     color: white;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 16px rgba(0, 102, 204, 0.3);
 }
 
 body.light-mode .message.assistant .message-text {
     background: #f8f9fa;
     border: 1px solid #e9ecef;
     color: var(--text-primary);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 body.light-mode .input-wrapper {
     background: #ffffff;
     border: 1px solid #dee2e6;
     box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.04);
+}
+
+body.light-mode .input-wrapper:focus-within {
+    border-color: var(--color-primary);
+    border-width: 2px;
+    box-shadow:
+        0 0 0 2px rgba(0, 212, 255, 0.2),
+        0 -2px 4px rgba(0, 0, 0, 0.04);
+    transform: translateY(-2px);
+    padding: calc(var(--space-sm) - 1px);
+}
+
+body.light-mode .input-wrapper.confirming-disconnect {
+    border-color: var(--color-error);
+    background: rgba(255, 107, 107, 0.05);
+    animation: pulse 2s infinite;
+}
+
+body.light-mode .input-wrapper.confirming-disconnect:focus-within {
+    border-color: var(--color-error);
+    box-shadow:
+        0 0 0 2px rgba(255, 107, 107, 0.2),
+        0 -2px 4px rgba(0, 0, 0, 0.04);
 }
 
 body.light-mode .message-input {
@@ -144,16 +174,16 @@ body.light-mode .message-input::placeholder {
 }
 
 body.light-mode .send-btn {
-    background: #0066cc;
+    background: linear-gradient(135deg, #0066cc 0%, #0056b3 100%);
     color: white;
     border: none;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 16px rgba(0, 102, 204, 0.3);
 }
 
 body.light-mode .send-btn:hover:not(:disabled) {
-    background: #0056b3;
+    background: linear-gradient(135deg, #0056b3 0%, #004c99 100%);
     transform: scale(1.05);
-    box-shadow: 0 4px 8px rgba(0, 102, 204, 0.3);
+    box-shadow: 0 6px 24px rgba(0, 102, 204, 0.4);
 }
 
 body.light-mode .send-btn:active:not(:disabled) {
@@ -182,24 +212,42 @@ body.light-mode .db-icon-btn {
     background: #f8f9fa;
     border: 1px solid #dee2e6;
     color: #6c757d;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 body.light-mode .db-icon-btn:hover {
-    background: #e9ecef;
+    background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
     border-color: #adb5bd;
     color: #495057;
+    transform: scale(1.05);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 body.light-mode .db-icon-btn.connected {
-    background: #d4edda;
-    border-color: #28a745;
-    color: #155724;
+    background: linear-gradient(135deg, var(--color-success) 0%, #40c057 100%);
+    border-color: var(--color-success);
+    color: var(--text-primary);
+    position: relative;
+    box-shadow: 0 4px 16px rgba(0, 212, 255, 0.4);
+}
+
+body.light-mode .db-icon-btn.connected::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--color-error) 0%, #dc2626 100%);
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity var(--duration-normal) var(--easing-smooth);
+}
+
+body.light-mode .db-icon-btn.connected:hover::before {
+    opacity: 1;
 }
 
 body.light-mode .db-icon-btn.connected:hover {
-    background: #c3e6cb;
-    border-color: #218838;
-    color: #155724;
+    border-color: var(--color-error);
+    box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5);
 }
 
 body.light-mode .db-icon-btn.confirming {
@@ -228,6 +276,11 @@ body.light-mode .titlebar-button {
 
 body.light-mode .titlebar-button:hover {
     background: rgba(0, 0, 0, 0.05);
+}
+
+body.light-mode .titlebar-button.close-btn:hover {
+    background: #e81123;
+    color: white;
 }
 
 body.light-mode .toast {
@@ -457,6 +510,7 @@ body.light-mode::before {
     border-right: 1px solid var(--glass-border);
     backdrop-filter: blur(20px);
     position: relative;
+    overflow: hidden;
 }
 
 .sidebar::before {
@@ -522,6 +576,24 @@ body.light-mode::before {
     flex: 1;
     overflow-y: auto;
     padding-right: var(--space-xs);
+    position: relative;
+    z-index: 1;
+    /* 扩展列表区域但保持内容位置 */
+    margin-top: -20px;
+    margin-bottom: -20px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+    /* 上下渐变模糊效果 */
+    mask-image: linear-gradient(to bottom,
+        transparent 0%,
+        black 20px,
+        black calc(100% - 20px),
+        transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom,
+        transparent 0%,
+        black 20px,
+        black calc(100% - 20px),
+        transparent 100%);
 }
 
 .chat-item {
@@ -538,7 +610,6 @@ body.light-mode::before {
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     backdrop-filter: blur(10px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .chat-item::before {
@@ -557,13 +628,11 @@ body.light-mode::before {
 .chat-item:hover {
     background: var(--glass-hover);
     transform: translateX(4px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
 .chat-item.active {
     background: rgba(0, 212, 255, 0.1);
     border-color: var(--color-primary);
-    box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
 }
 
 .chat-item.active::before {
@@ -574,6 +643,12 @@ body.light-mode::before {
     background: rgba(255, 107, 107, 0.1);
     border-color: var(--color-error);
     animation: shake var(--duration-normal) var(--easing-smooth);
+}
+
+/* 浅色模式下的删除确认状态 */
+body.light-mode .chat-item.confirming-delete {
+    background: rgba(255, 107, 107, 0.2);
+    border-color: #dc3545;
 }
 
 @keyframes shake {
@@ -2686,7 +2761,7 @@ input[type="number"] {
     left: 0;
     right: 0;
     margin-top: 4px;
-    background: rgba(26, 26, 46, 0.98);
+    background: #000000;
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-sm);
     backdrop-filter: blur(20px);
@@ -3039,8 +3114,8 @@ input[type="number"] {
     right: var(--space-lg);
     width: auto;
     padding: var(--space-sm) var(--space-md);
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
+    background: rgba(31, 32, 35, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: var(--radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
@@ -3052,13 +3127,18 @@ input[type="number"] {
     font-size: 14px;
     font-weight: 400;
     text-align: left;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 3;
 }
 
+/* 设置按钮区域的模糊遮罩 - 已移除，模糊效果直接在chat-list上实现 */
+
 .settings-btn:hover {
-    background: var(--glass-hover);
+    background: rgba(31, 32, 35, 0.9);
     color: var(--text-primary);
-    border-color: rgba(0, 212, 255, 0.3);
+    border-color: rgba(255, 255, 255, 0.2);
     transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
 }
 
 .settings-btn:active {
@@ -3324,15 +3404,20 @@ input[type="number"] {
 
 /* ===== 浅色模式特定样式 ===== */
 body.light-mode .settings-btn {
-    background: transparent;
+    background: rgba(255, 255, 255, 0.95);
     color: var(--text-secondary);
+    border-color: rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 body.light-mode .settings-btn:hover {
-    background: rgba(0, 0, 0, 0.04);
+    background: rgba(255, 255, 255, 0.95);
     color: var(--text-primary);
-    border-color: rgba(0, 0, 0, 0.08);
+    border-color: rgba(0, 0, 0, 0.15);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
+
+/* 浅色模式下的模糊遮罩 - 已移除，模糊效果直接在chat-list上实现 */
 
 body.light-mode .modal-overlay {
     background: rgba(0, 0, 0, 0.5);
@@ -3374,6 +3459,15 @@ body.light-mode .query-mode-selector {
 body.light-mode .mode-option input[type="radio"]:checked + .mode-label {
     background: #0066cc;
     color: white;
+}
+
+/* 浅色模式下的欢迎语标题文字 - 使用亮蓝色 */
+body.light-mode .empty-chat-message h2,
+body.light-mode .welcome-message h1 {
+    background: var(--color-primary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
 }
 
 /* 浅色模式下的欢迎语段落文字 */
@@ -3519,6 +3613,13 @@ body.light-mode input::placeholder {
 
 body.light-mode input.error {
     border-color: #dc3545;
+    background-color: rgba(220, 53, 69, 0.05);
+    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.2);
+}
+
+body.light-mode input.error:focus {
+    border-color: #dc3545;
+    outline-color: #dc3545;
 }
 
 /* 浅色模式下的提示容器 */
@@ -3766,3 +3867,14 @@ body.light-mode .error-message {
     background: rgba(220, 53, 69, 0.1);
     border-color: rgba(220, 53, 69, 0.3);
 }
+
+/* ===== 默认值输入框样式 ===== */
+input.default-value {
+    color: var(--text-tertiary);
+    font-style: italic;
+}
+
+body.light-mode input.default-value {
+    color: #adb5bd;
+}
+

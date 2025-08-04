@@ -559,7 +559,7 @@ function createPromptContainer(messageElement, userContent, databaseInfo) {
             <svg class="prompt-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>已连接: ${databaseInfo.host} / ${databaseInfo.database}</span>
+            <span>已连接: ${databaseInfo.host} / ${databaseInfo.database} (${databaseInfo.queryMode === 'smart' ? '智能查询' : '全量数据'}模式)</span>
             <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
@@ -764,7 +764,8 @@ async function sendMessage() {
         databaseInfo = {
             host: window.dbManager.connectionInfo.host,
             database: window.dbManager.connectionInfo.database,
-            schemaPrompt: schemaPrompt
+            schemaPrompt: schemaPrompt,
+            queryMode: window.dbManager.isSmartMode ? 'smart' : 'full'
         };
     }
 
