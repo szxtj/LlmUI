@@ -3579,3 +3579,190 @@ body {
                 border-color var(--duration-slow) var(--easing-smooth),
                 color var(--duration-slow) var(--easing-smooth);
 }
+
+/* ===== Text2SQL 样式 ===== */
+.sql-generation-status,
+.sql-execution-status,
+.result-analysis-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    background: var(--bg-tertiary);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-md);
+    animation: fadeIn var(--duration-normal) var(--easing-smooth);
+}
+
+.status-icon {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.status-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.status-icon.error {
+    color: var(--color-error);
+}
+
+.status-icon.success {
+    color: var(--color-success);
+}
+
+.status-icon .spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.sql-execution-container {
+    margin: var(--space-md) 0;
+}
+
+.sql-display {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+.sql-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-sm);
+}
+
+.sql-label {
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-primary);
+}
+
+.copy-sql-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition: all var(--duration-normal) var(--easing-smooth);
+}
+
+.copy-sql-btn:hover {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-color: var(--border-hover);
+}
+
+.sql-code {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm);
+    padding: var(--space-md);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+}
+
+.sql-code code {
+    background: none;
+    padding: 0;
+}
+
+.error-text {
+    color: var(--color-error);
+}
+
+.success-text {
+    color: var(--color-success);
+}
+
+.sql-error-message {
+    background: rgba(244, 67, 54, 0.1);
+    border: 1px solid rgba(244, 67, 54, 0.3);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    margin-top: var(--space-md);
+    color: var(--color-error);
+}
+
+.final-answer {
+    border-top: 1px solid var(--border-color);
+    margin-top: var(--space-lg);
+    padding-top: var(--space-lg);
+}
+
+.answer-content {
+    line-height: 1.6;
+}
+
+.error-message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: rgba(244, 67, 54, 0.1);
+    border: 1px solid rgba(244, 67, 54, 0.3);
+    border-radius: var(--radius-md);
+    margin: var(--space-md) 0;
+}
+
+.error-icon {
+    flex-shrink: 0;
+    color: var(--color-error);
+}
+
+.error-content strong {
+    display: block;
+    margin-bottom: var(--space-xs);
+    color: var(--color-error);
+}
+
+/* 浅色模式下的 SQL 样式 */
+body.light-mode .sql-generation-status,
+body.light-mode .sql-execution-status,
+body.light-mode .result-analysis-status,
+body.light-mode .sql-display {
+    background: #f8f9fa;
+    border-color: #dee2e6;
+}
+
+body.light-mode .sql-code {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+}
+
+body.light-mode .copy-sql-btn {
+    background: #ffffff;
+    border-color: #dee2e6;
+    color: #495057;
+}
+
+body.light-mode .copy-sql-btn:hover {
+    background: #f8f9fa;
+    border-color: #adb5bd;
+    color: #212529;
+}
+
+body.light-mode .sql-error-message {
+    background: rgba(220, 53, 69, 0.1);
+    border-color: rgba(220, 53, 69, 0.3);
+}
+
+body.light-mode .error-message {
+    background: rgba(220, 53, 69, 0.1);
+    border-color: rgba(220, 53, 69, 0.3);
+}

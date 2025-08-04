@@ -5,6 +5,8 @@ class DatabaseManager {
         this.connectionInfo = null;
         this.schemaInfo = null;
         this.dataDump = null;
+        this.sampleData = null;
+        this.isSmartMode = false;
         this.isConfirmingDisconnect = false;
         this.disconnectTimeout = null;
         this.init();
@@ -356,28 +358,55 @@ class DatabaseManager {
                 throw new Error(connectResult.error);
             }
 
-            // 获取数据库结构
-            const schemaResult = await window.electronAPI.getDBSchema();
+            // 检查当前查询模式
+            const isSmartMode = window.settingsManager && window.settingsManager.isSmartQueryMode();
 
-            if (!schemaResult.success) {
-                throw new Error(schemaResult.error);
+            if (isSmartMode) {
+                // 智能查询模式：只获取schema和样本数据
+                const schemaResult = await window.electronAPI.getDBSchemaOnly();
+                if (!schemaResult.success) {
+                    throw new Error(schemaResult.error);
+                }
+
+                const sampleResult = await window.electronAPI.getDBSampleData(5);
+                if (!sampleResult.success) {
+                    throw new Error(sampleResult.error);
+                }
+
+                // 保存连接信息（保持连接，用于后续执行SQL）
+                this.connectionInfo = { ...connectionData, database: dbName };
+                this.schemaInfo = schemaResult.schemaInfo;
+                this.sampleData = sampleResult.sampleData;
+                this.dataDump = null; // 智能模式不需要完整数据
+                this.isConnected = true;
+                this.isSmartMode = true;
+
+                showToast(`已连接到数据库: ${dbName}（智能查询模式）`, 'info');
+            } else {
+                // 全量数据模式：获取所有数据
+                const schemaResult = await window.electronAPI.getDBSchema();
+                if (!schemaResult.success) {
+                    throw new Error(schemaResult.error);
+                }
+
+                const dataDumpResult = await window.electronAPI.getDBDataDump();
+                if (!dataDumpResult.success) {
+                    throw new Error(dataDumpResult.error);
+                }
+
+                // 立即断开数据库连接（已经获取了数据）
+                await window.electronAPI.disconnectDB();
+
+                // 保存连接信息
+                this.connectionInfo = { ...connectionData, database: dbName };
+                this.schemaInfo = schemaResult.schemaInfo;
+                this.dataDump = dataDumpResult.dataDump;
+                this.sampleData = null;
+                this.isConnected = true;
+                this.isSmartMode = false;
+
+                showToast(`已获取数据库数据: ${dbName}（全量数据模式）`, 'info');
             }
-
-            // 获取数据库完整数据
-            const dataDumpResult = await window.electronAPI.getDBDataDump();
-
-            if (!dataDumpResult.success) {
-                throw new Error(dataDumpResult.error);
-            }
-
-            // 立即断开数据库连接（已经获取了数据）
-            await window.electronAPI.disconnectDB();
-
-            // 保存连接信息
-            this.connectionInfo = { ...connectionData, database: dbName };
-            this.schemaInfo = schemaResult.schemaInfo;
-            this.dataDump = dataDumpResult.dataDump;
-            this.isConnected = true;
 
             // 保存数据库信息到当前对话
             this.saveDatabaseInfoToCurrentChat();
@@ -387,8 +416,6 @@ class DatabaseManager {
 
             // 关闭模态框
             this.closeModal();
-
-            showToast(`已获取数据库数据: ${dbName}`, 'info');
 
         } catch (error) {
             showToast(`连接失败: ${error.message}`, 'warning');
@@ -522,7 +549,21 @@ class DatabaseManager {
 
     // 获取数据库结构的SQL提示词
     getSchemaPrompt() {
-        if (!this.isConnected || !this.dataDump) {
+        if (!this.isConnected) {
+            return '';
+        }
+
+        // 根据模式返回不同的提示词
+        if (this.isSmartMode) {
+            return this.getSmartQueryPrompt();
+        } else {
+            return this.getFullDataPrompt();
+        }
+    }
+
+    // 全量数据模式的提示词
+    getFullDataPrompt() {
+        if (!this.dataDump) {
             return '';
         }
 
@@ -570,14 +611,81 @@ class DatabaseManager {
         return prompt;
     }
 
+    // 智能查询模式的提示词
+    getSmartQueryPrompt() {
+        if (!this.schemaInfo || !this.sampleData) {
+            return '';
+        }
+
+        let prompt = `\n\n【MySQL数据库】${this.schemaInfo.database}\n\n`;
+        prompt += `你是SQL专家，根据以下结构生成MySQL查询。\n\n`;
+        
+        // 表结构（精简版）
+        prompt += `## 表结构\n`;
+        this.schemaInfo.tables.forEach(table => {
+            prompt += `\n**${table.name}**`;
+            if (table.comment) prompt += ` - ${table.comment}`;
+            prompt += '\n';
+            
+            // 只显示重要字段信息
+            table.columns.forEach(col => {
+                prompt += `- ${col.name}: ${col.type}`;
+                if (col.key === 'PRI') prompt += ' [PK]';
+                else if (col.key === 'UNI') prompt += ' [唯一]';
+                else if (col.key === 'MUL') prompt += ' [索引]';
+                if (col.comment) prompt += ` (${col.comment})`;
+                prompt += '\n';
+            });
+            
+            // 外键（简化）
+            if (table.foreignKeys && table.foreignKeys.length > 0) {
+                prompt += '外键: ';
+                prompt += table.foreignKeys.map(fk => 
+                    `${fk.column}→${fk.referencedTable}.${fk.referencedColumn}`
+                ).join(', ');
+                prompt += '\n';
+            }
+        });
+
+        // 样本数据（只显示前2行）
+        prompt += `\n## 数据样例\n`;
+        this.sampleData.tables.forEach(table => {
+            if (table.sampleRows && table.sampleRows.length > 0) {
+                prompt += `\n${table.name}: `;
+                const firstRow = table.sampleRows[0];
+                const sample = Object.entries(firstRow)
+                    .slice(0, 4) // 只显示前4个字段
+                    .map(([k, v]) => `${k}=${v === null ? 'NULL' : v}`)
+                    .join(', ');
+                prompt += sample;
+                if (Object.keys(firstRow).length > 4) prompt += '...';
+                prompt += ` (共${table.totalRows}行)\n`;
+            }
+        });
+
+        prompt += `\n## SQL要求\n`;
+        prompt += `- 使用反引号\`包围表名和字段名\n`;
+        prompt += `- 字符串用单引号，注意NULL处理\n`;
+        prompt += `- 大数据查询需加LIMIT\n`;
+        prompt += `- 优先用JOIN而非子查询\n\n`;
+        
+        return prompt;
+    }
+
     // 断开连接
     async disconnect() {
         try {
-            await window.electronAPI.disconnectDB();
+            // 在智能查询模式下，需要真正断开数据库连接
+            if (this.isSmartMode) {
+                await window.electronAPI.disconnectDB();
+            }
+            
             this.isConnected = false;
             this.connectionInfo = null;
             this.schemaInfo = null;
             this.dataDump = null;
+            this.sampleData = null;
+            this.isSmartMode = false;
             this.updateConnectionStatus();
             showToast('已断开数据库连接', 'info');
         } catch (error) {
@@ -617,7 +725,9 @@ class DatabaseManager {
             databaseInfo: {
                 connectionInfo: this.connectionInfo,
                 schemaInfo: this.schemaInfo,
-                dataDump: this.dataDump
+                dataDump: this.dataDump,
+                sampleData: this.sampleData,
+                isSmartMode: this.isSmartMode
             }
         });
     }
@@ -645,6 +755,8 @@ class DatabaseManager {
         this.connectionInfo = chat.databaseInfo.connectionInfo;
         this.schemaInfo = chat.databaseInfo.schemaInfo;
         this.dataDump = chat.databaseInfo.dataDump;
+        this.sampleData = chat.databaseInfo.sampleData || null;
+        this.isSmartMode = chat.databaseInfo.isSmartMode || false;
         this.isConnected = true;
         this.updateConnectionStatus();
     }
@@ -655,6 +767,8 @@ class DatabaseManager {
         this.connectionInfo = null;
         this.schemaInfo = null;
         this.dataDump = null;
+        this.sampleData = null;
+        this.isSmartMode = false;
         this.isConfirmingDisconnect = false;
         if (this.disconnectTimeout) {
             clearTimeout(this.disconnectTimeout);
@@ -683,11 +797,20 @@ class DatabaseManager {
     }
 
     // 手动断开当前对话的数据库连接
-    disconnectFromCurrentChat() {
+    async disconnectFromCurrentChat() {
         if (!window.currentChatId) return;
 
         const chat = ChatStorage.getChat(window.currentChatId);
         if (!chat) return;
+
+        // 在智能查询模式下，需要真正断开数据库连接
+        if (this.isSmartMode) {
+            try {
+                await window.electronAPI.disconnectDB();
+            } catch (error) {
+                console.error('断开数据库连接失败:', error);
+            }
+        }
 
         // 清除对话中的数据库信息
         ChatStorage.saveChat({

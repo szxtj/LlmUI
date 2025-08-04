@@ -350,12 +350,23 @@ function createChatListItem(chat) {
     div.className = 'chat-item';
     div.dataset.chatId = chat.id;
 
-    const title = chat.messages.length > 0
-        ? chat.messages[0].content.substring(0, 30) + '...'
-        : chat.title;
+    // 获取第一条用户消息的原始内容作为标题
+    let title = chat.title;
+    let fullTitle = chat.title;
+    
+    if (chat.messages.length > 0) {
+        // 查找第一条用户消息
+        const firstUserMessage = chat.messages.find(msg => msg.role === 'user');
+        if (firstUserMessage) {
+            // 使用原始内容（不包含数据库提示词）
+            const content = firstUserMessage.originalContent || firstUserMessage.content;
+            fullTitle = content;
+            title = content.length > 30 ? content.substring(0, 30) + '...' : content;
+        }
+    }
 
     div.innerHTML = `
-        <span class="chat-title">${title}</span>
+        <span class="chat-title" title="${fullTitle.replace(/"/g, '&quot;')}">${title}</span>
         <div class="chat-actions">
             <button class="delete-btn" data-chat-id="${chat.id}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -799,18 +810,47 @@ async function sendMessage() {
     const messageContent = messageDiv.querySelector('.message-text-content');
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
+    // 检查是否是智能查询模式
+    const isSmartMode = window.dbManager && 
+                       window.dbManager.isConnected && 
+                       window.dbManager.isSmartMode &&
+                       window.settingsManager && 
+                       window.settingsManager.isSmartQueryMode();
+
+    if (isSmartMode) {
+        // 使用 Text2SQL 智能查询模式
+        await handleSmartQueryMode(message, chatIdAtStart, messageDiv);
+        
+        // 完成后更新状态
+        isStreaming = false;
+        updateInputState();
+        loadChatList();
+        
+        // 清除 abort controller
+        if (currentChatId === chatIdAtStart && currentAbortController) {
+            currentAbortController = null;
+        }
+        
+        return;
+    }
+
+    // 获取模型配置
+    const modelConfig = window.settingsManager ? 
+        window.settingsManager.getCurrentModelConfig() : 
+        { apiUrl: API_URL, model: 'local-model' };
+
     try {
-        const response = await fetch(API_URL, {
+        const response = await fetch(modelConfig.apiUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                model: 'local-model',
+                model: modelConfig.model,
                 messages: currentMessages.slice(0, -1),
                 stream: true,
                 temperature: 0.7,
-                max_tokens: 2000
+                max_tokens: 8000
             }),
             signal: currentAbortController.signal
         });
@@ -1067,6 +1107,379 @@ function exportCurrentChat() {
     a.click();
 
     URL.revokeObjectURL(url);
+}
+
+// Text2SQL 相关函数
+async function handleSmartQueryMode(message, chatIdAtStart, messageDiv) {
+    const messageText = messageDiv.querySelector('.message-text');
+    const messageContent = messageDiv.querySelector('.message-text-content');
+    const loadingIndicator = messageDiv.querySelector('.loading-indicator');
+    
+    try {
+        // 第一步：让 AI 生成 SQL 查询
+        console.log('=== Text2SQL: 开始生成 SQL 查询 ===');
+        
+        // 显示 SQL 生成状态
+        messageContent.innerHTML = `
+            <div class="sql-generation-status">
+                <div class="status-icon">
+                    <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        <path d="M12 8v4l2 2"/>
+                    </svg>
+                </div>
+                <span>正在分析您的问题并生成 SQL 查询...</span>
+            </div>
+        `;
+        loadingIndicator.style.display = 'none';
+        
+        // 构建生成 SQL 的提示词
+        const sqlGenerationPrompt = `${message}
+
+请根据用户的问题生成 MySQL SQL 查询语句。
+
+重要要求：
+1. 只返回 SQL 语句，用三个反引号包围，如：
+\`\`\`sql
+SELECT * FROM users;
+\`\`\`
+
+2. 如果问题不明确或需要更多信息，请说明原因，不要生成 SQL。
+3. 确保 SQL 语法正确，符合 MySQL 规范。
+4. 对于可能返回大量数据的查询，请添加合理的 LIMIT 限制。`;
+        
+        // 获取模型配置
+        const modelConfig = window.settingsManager ? 
+            window.settingsManager.getCurrentModelConfig() : 
+            { apiUrl: API_URL, model: 'local-model' };
+        
+        // 发送请求生成 SQL
+        const sqlResponse = await fetch(modelConfig.apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                model: modelConfig.model,
+                messages: [
+                    ...currentMessages.slice(0, -2), // 不包括最后的用户消息和空的助手消息
+                    { 
+                        role: 'user', 
+                        content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getSchemaPrompt() : '')
+                    }
+                ],
+                stream: false,
+                temperature: 0.3, // 降低温度以获得更精确的 SQL
+                max_tokens: 2000
+            }),
+            signal: currentAbortController.signal
+        });
+        
+        if (!sqlResponse.ok) {
+            throw new Error(`HTTP error! status: ${sqlResponse.status}`);
+        }
+        
+        const sqlResult = await sqlResponse.json();
+        const sqlContent = sqlResult.choices[0].message.content;
+        
+        console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
+        
+        // 提取 SQL 语句
+        const sqlMatch = sqlContent.match(/```sql\n([\s\S]*?)\n```/);
+        
+        if (!sqlMatch) {
+            // 没有找到 SQL，可能是 AI 需要澄清问题
+            messageContent.innerHTML = marked.parse(sqlContent);
+            
+            // 更新消息内容
+            const assistantMessage = currentMessages[currentMessages.length - 1];
+            assistantMessage.content = sqlContent;
+            
+            // 保存对话
+            const chat = ChatStorage.getChat(chatIdAtStart);
+            if (chat) {
+                chat.messages = [...currentMessages];
+                ChatStorage.saveChat(chat);
+            }
+            
+            return;
+        }
+        
+        const sql = sqlMatch[1].trim();
+        
+        // 显示生成的 SQL
+        messageContent.innerHTML = `
+            <div class="sql-execution-container">
+                <div class="sql-display">
+                    <div class="sql-header">
+                        <span class="sql-label">生成的 SQL 查询：</span>
+                        <button class="copy-sql-btn" onclick="copyToClipboard(\`${sql.replace(/`/g, '\\`')}\`)">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            复制
+                        </button>
+                    </div>
+                    <pre class="sql-code"><code class="language-sql">${hljs.highlight(sql, {language: 'sql'}).value}</code></pre>
+                </div>
+                <div class="sql-execution-status">
+                    <div class="status-icon">
+                        <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                    </div>
+                    <span>正在执行 SQL 查询...</span>
+                </div>
+            </div>
+        `;
+        
+        // 第二步：执行 SQL 查询
+        console.log('=== Text2SQL: 执行 SQL 查询 ===', sql);
+        
+        let queryResult;
+        let queryError = null;
+        
+        try {
+            queryResult = await window.electronAPI.executeQuery(sql);
+            
+            if (!queryResult.success) {
+                queryError = queryResult.error;
+            }
+        } catch (error) {
+            queryError = error.message;
+        }
+        
+        // 更新执行状态
+        const statusElement = messageContent.querySelector('.sql-execution-status');
+        
+        if (queryError) {
+            statusElement.innerHTML = `
+                <div class="status-icon error">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <span class="error-text">SQL 执行失败: ${queryError}</span>
+            `;
+            
+            // 尝试让 AI 修正 SQL
+            console.log('=== Text2SQL: SQL 执行失败，尝试修正 ===');
+            
+            // 这里可以实现重试逻辑
+            // 暂时先返回错误信息
+            const errorMessage = `SQL 查询执行失败：\n\n\`\`\`\n${queryError}\n\`\`\`\n\n请检查查询语句是否正确。`;
+            
+            // 添加错误信息到消息内容
+            messageContent.innerHTML += `<div class="sql-error-message">${marked.parse(errorMessage)}</div>`;
+            
+            // 更新消息
+            const assistantMessage = currentMessages[currentMessages.length - 1];
+            assistantMessage.content = `生成的 SQL：\n\`\`\`sql\n${sql}\n\`\`\`\n\n${errorMessage}`;
+            
+            // 保存对话
+            const chat = ChatStorage.getChat(chatIdAtStart);
+            if (chat) {
+                chat.messages = [...currentMessages];
+                ChatStorage.saveChat(chat);
+            }
+            
+            return;
+        }
+        
+        // SQL 执行成功
+        const rowCount = queryResult.rows.length;
+        statusElement.innerHTML = `
+            <div class="status-icon success">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <span class="success-text">查询成功，返回 ${rowCount} 条记录</span>
+        `;
+        
+        // 第三步：让 AI 分析结果并生成回答
+        console.log('=== Text2SQL: 分析查询结果 ===');
+        
+        // 构建结果分析提示词
+        let resultData = '';
+        if (rowCount > 0) {
+            // 将结果转换为表格格式
+            const columns = Object.keys(queryResult.rows[0]);
+            resultData = columns.join(' | ') + '\n';
+            resultData += columns.map(() => '---').join(' | ') + '\n';
+            
+            queryResult.rows.forEach(row => {
+                resultData += columns.map(col => {
+                    const value = row[col];
+                    if (value === null) return 'NULL';
+                    if (typeof value === 'string' && value.length > 50) {
+                        return value.substring(0, 47) + '...';
+                    }
+                    return String(value);
+                }).join(' | ') + '\n';
+            });
+        }
+        
+        const analysisPrompt = `用户问题：${message}
+
+执行的 SQL 查询：
+\`\`\`sql
+${sql}
+\`\`\`
+
+查询结果（${rowCount} 条记录）：
+${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
+
+请根据查询结果，用自然语言回答用户的问题。要求：
+1. 直接回答问题，不要提及 SQL 查询过程
+2. 如果数据量大，进行适当的总结和分析
+3. 使用友好、易懂的语言
+4. 如果结果为空，解释可能的原因`;
+        
+        // 显示分析状态
+        messageContent.innerHTML += `
+            <div class="result-analysis-status">
+                <div class="status-icon">
+                    <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        <path d="M12 2v4m0 12v4m10-10h-4M6 12H2"/>
+                    </svg>
+                </div>
+                <span>正在分析查询结果...</span>
+            </div>
+        `;
+        
+        // 发送分析请求
+        const analysisResponse = await fetch(modelConfig.apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                model: modelConfig.model,
+                messages: [
+                    { role: 'system', content: '你是一个数据分析助手，请根据 SQL 查询结果为用户提供清晰、准确的答案。' },
+                    { role: 'user', content: analysisPrompt }
+                ],
+                stream: true,
+                temperature: 0.7,
+                max_tokens: 4000
+            }),
+            signal: currentAbortController.signal
+        });
+        
+        if (!analysisResponse.ok) {
+            throw new Error(`HTTP error! status: ${analysisResponse.status}`);
+        }
+        
+        // 清除分析状态，显示最终结果
+        const analysisStatus = messageContent.querySelector('.result-analysis-status');
+        if (analysisStatus) {
+            analysisStatus.remove();
+        }
+        
+        // 添加最终回答容器
+        const finalAnswerDiv = document.createElement('div');
+        finalAnswerDiv.className = 'final-answer';
+        finalAnswerDiv.innerHTML = '<div class="answer-content"></div>';
+        messageContent.appendChild(finalAnswerDiv);
+        
+        const answerContent = finalAnswerDiv.querySelector('.answer-content');
+        
+        // 处理流式响应
+        const reader = analysisResponse.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let analysisContent = '';
+        
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    const data = line.slice(6);
+                    if (data === '[DONE]') continue;
+                    
+                    try {
+                        const parsed = JSON.parse(data);
+                        const content = parsed.choices?.[0]?.delta?.content;
+                        if (content) {
+                            analysisContent += content;
+                            answerContent.innerHTML = marked.parse(analysisContent);
+                        }
+                    } catch (e) {
+                        console.error('解析响应失败:', e);
+                    }
+                }
+            }
+        }
+        
+        // 保存完整的对话内容
+        const assistantMessage = currentMessages[currentMessages.length - 1];
+        assistantMessage.content = `### SQL 查询分析\n\n**生成的查询：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**查询结果：** ${rowCount} 条记录\n\n**分析结果：**\n\n${analysisContent}`;
+        
+        // 保存对话
+        const chat = ChatStorage.getChat(chatIdAtStart);
+        if (chat) {
+            chat.messages = [...currentMessages];
+            ChatStorage.saveChat(chat);
+        }
+        
+    } catch (error) {
+        console.error('Text2SQL 处理失败:', error);
+        
+        if (error.name === 'AbortError') {
+            console.log('请求被取消');
+            return;
+        }
+        
+        // 显示错误信息
+        messageContent.innerHTML = `
+            <div class="error-message">
+                <div class="error-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <div class="error-content">
+                    <strong>处理失败</strong>
+                    <p>${error.message}</p>
+                </div>
+            </div>
+        `;
+        
+        // 更新消息
+        const assistantMessage = currentMessages[currentMessages.length - 1];
+        assistantMessage.content = `处理失败: ${error.message}`;
+        
+        // 保存对话
+        const chat = ChatStorage.getChat(chatIdAtStart);
+        if (chat) {
+            chat.messages = [...currentMessages];
+            ChatStorage.saveChat(chat);
+        }
+    }
+}
+
+// 复制到剪贴板函数
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        showToast('SQL 已复制到剪贴板', 'info');
+    }).catch(err => {
+        console.error('复制失败:', err);
+        showToast('复制失败', 'warning');
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => init());

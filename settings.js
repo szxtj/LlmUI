@@ -3,7 +3,20 @@ class SettingsManager {
     constructor() {
         this.settings = {
             darkMode: false,  // 默认浅色模式
-            queryMode: 'full'  // 默认全量数据模式
+            queryMode: 'smart',  // 默认智能查询模式
+            // 模型配置
+            models: {
+                // 全量数据模式使用的模型
+                full: {
+                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
+                    model: 'local-model'
+                },
+                // 智能查询模式使用的模型（目前与全量模式相同）
+                smart: {
+                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
+                    model: 'local-model'
+                }
+            }
         };
         this.init();
     }
@@ -22,7 +35,17 @@ class SettingsManager {
         const savedSettings = localStorage.getItem('appSettings');
         if (savedSettings) {
             try {
-                this.settings = JSON.parse(savedSettings);
+                const loaded = JSON.parse(savedSettings);
+                // 合并加载的设置，确保新增的字段有默认值
+                this.settings = {
+                    ...this.settings,
+                    ...loaded,
+                    // 确保models字段存在
+                    models: {
+                        ...this.settings.models,
+                        ...(loaded.models || {})
+                    }
+                };
             } catch (e) {
                 console.error('Failed to load settings:', e);
             }
@@ -43,7 +66,7 @@ class SettingsManager {
         // 应用深色模式
         this.applyDarkMode(this.settings.darkMode);
         
-        // 应用查询模式（仅更新UI，不实现功能）
+        // 应用查询模式
         const queryModeInputs = document.querySelectorAll('input[name="queryMode"]');
         queryModeInputs.forEach(input => {
             input.checked = input.value === this.settings.queryMode;
@@ -107,16 +130,24 @@ class SettingsManager {
             });
         }
 
-        // 查询模式切换（仅保存设置，不实现功能）
+        // 查询模式切换
         const queryModeInputs = document.querySelectorAll('input[name="queryMode"]');
         queryModeInputs.forEach(input => {
             input.addEventListener('change', (e) => {
                 if (e.target.checked) {
-                    this.settings.queryMode = e.target.value;
+                    const oldMode = this.settings.queryMode;
+                    const newMode = e.target.value;
+                    
+                    this.settings.queryMode = newMode;
                     this.saveSettings();
                     
-                    const modeName = e.target.value === 'full' ? '全量数据' : '智能查询';
-                    showToast(`查询模式已设置为${modeName}模式`, 'info');
+                    const modeName = newMode === 'full' ? '全量数据' : '智能查询';
+                    showToast(`查询模式已切换为${modeName}模式`, 'info');
+                    
+                    // 如果已连接数据库且模式发生变化，提醒用户需要重新连接
+                    if (window.dbManager && window.dbManager.isConnected && oldMode !== newMode) {
+                        showToast('模式已切换，请重新连接数据库以应用新模式', 'warning');
+                    }
                 }
             });
         });
@@ -170,11 +201,47 @@ class SettingsManager {
     resetToDefaults() {
         this.settings = {
             darkMode: true,
-            queryMode: 'full'
+            queryMode: 'smart',
+            models: {
+                full: {
+                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
+                    model: 'local-model'
+                },
+                smart: {
+                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
+                    model: 'local-model'
+                }
+            }
         };
         this.saveSettings();
         this.applySettings();
         showToast('设置已重置为默认值', 'info');
+    }
+
+    // 获取当前查询模式的模型配置
+    getCurrentModelConfig() {
+        const mode = this.settings.queryMode;
+        return this.settings.models[mode];
+    }
+
+    // 获取特定模式的模型配置
+    getModelConfig(mode) {
+        return this.settings.models[mode];
+    }
+
+    // 更新模型配置
+    updateModelConfig(mode, config) {
+        if (this.settings.models[mode]) {
+            Object.assign(this.settings.models[mode], config);
+            this.saveSettings();
+            return true;
+        }
+        return false;
+    }
+
+    // 判断是否是智能查询模式
+    isSmartQueryMode() {
+        return this.settings.queryMode === 'smart';
     }
 }
 

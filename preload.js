@@ -18,5 +18,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getDBSchema: () => ipcRenderer.invoke('db-get-schema'),
   getDBDataDump: () => ipcRenderer.invoke('db-get-data-dump'),
   disconnectDB: () => ipcRenderer.invoke('db-disconnect'),
-  executeQuery: (query) => ipcRenderer.invoke('db-execute-query', query)
+  executeQuery: (query) => ipcRenderer.invoke('db-execute-query', query),
+  getDBSchemaOnly: () => ipcRenderer.invoke('db-get-schema-only'),
+  getDBSampleData: (limit) => ipcRenderer.invoke('db-get-sample-data', limit)
 });

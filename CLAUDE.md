@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LLM Chat is an Electron-based desktop application that provides a chat interface with MySQL database integration. The app operates as a RAG (Retrieval-Augmented Generation) system, loading complete database data into the AI context for accurate analysis.
+LLM Chat is an Electron-based desktop application that provides a chat interface with MySQL database integration. The app operates as a RAG (Retrieval-Augmented Generation) system, loading complete database data into the AI context for accurate analysis. Version 2.0.0 beta.
 
 ## Key Commands
 
@@ -18,6 +18,8 @@ npm start
 # Start in development mode (with DevTools)
 npm run dev
 ```
+
+Note: No testing or linting scripts are configured.
 
 ## Architecture
 
@@ -40,19 +42,45 @@ npm run dev
 - **`renderer.js`**: Core chat functionality
   - Manages chat sessions and message streaming
   - Integrates with local LLM API (SSE-based streaming)
-  - Handles markdown rendering and code highlighting
+  - Handles markdown rendering (marked.js) and code highlighting (highlight.js)
   
 - **`database.js`**: Database UI and prompt generation
   - Manages database connection modal
   - Generates system prompts with complete database data
   - Formats data as markdown tables for AI context
   
-- **`storage.js`**: Chat persistence
-  - Manages localStorage for chat history
-  - Handles chat session CRUD operations
+- **`storage.js`**: Chat persistence (localStorage)
+  - Manages chat session CRUD operations
+  
+- **`file-storage.js`**: File-based chat persistence
+  - Exports chats to `./record/` directory as JSON
+  - Supports Markdown export format
+  
+- **`settings.js`**: Settings management
+  - Dark mode toggle (persisted to localStorage)
+  - Query mode selection (full data vs smart query - note: smart query not implemented)
   
 - **`preload.js`**: Secure IPC bridge
   - Exposes limited API to renderer via contextBridge
+
+### UI Features
+
+1. **Theme System**:
+   - Dark mode (default) and light mode support
+   - CSS custom properties for theming
+   - Smooth 0.5s transitions between themes
+   - Glass morphism effects with backdrop blur
+
+2. **Chinese Localization**:
+   - Interface entirely in Chinese (zh-CN)
+   - All UI text, messages, and comments in Chinese
+   - No i18n framework - hardcoded Chinese text
+
+3. **Custom Components**:
+   - Toast notification system
+   - Modal dialogs (settings, database connection)
+   - Custom styled select dropdowns
+   - Frameless window with custom controls
 
 ### Key Implementation Details
 
@@ -82,3 +110,5 @@ npm run dev
 - System prompts include full data dumps formatted as markdown tables
 - No SQL query generation - AI works directly with provided data
 - All resources are local except the LLM API endpoint
+- Interface is Chinese-only with no internationalization support
+- Chat files stored in `./record/` directory (gitignored)

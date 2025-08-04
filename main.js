@@ -100,6 +100,14 @@ ipcMain.handle('db-execute-query', async (event, query) => {
   return await dbHandler.executeQuery(query);
 });
 
+ipcMain.handle('db-get-schema-only', async () => {
+  return await dbHandler.getSchemaOnly();
+});
+
+ipcMain.handle('db-get-sample-data', async (event, limit) => {
+  return await dbHandler.getSampleData(limit);
+});
+
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {
