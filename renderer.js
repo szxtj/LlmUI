@@ -153,7 +153,7 @@ function adjustTextareaHeight() {
 function updateInputState() {
     // 确保元素存在
     if (!messageInput || !sendBtn) {
-        console.error('输入框元素未找到');
+        // console.error('输入框元素未找到');
         return;
     }
 
@@ -864,8 +864,8 @@ async function sendMessage() {
         const decoder = new TextDecoder();
         let buffer = '';
 
-        console.log('=== 开始接收模型响应 ===');
-        console.log(`用户消息: ${message}`);
+        // console.log('=== 开始接收模型响应 ===');
+        // console.log(`用户消息: ${message}`);
 
         // 状态管理
         let hasThinkTag = false;
@@ -879,7 +879,7 @@ async function sendMessage() {
 
             // 检查是否仍在同一个对话
             if (currentChatId !== chatIdAtStart) {
-                console.log('对话已切换，中止当前响应');
+                // console.log('对话已切换，中止当前响应');
                 break;
             }
 
@@ -999,7 +999,7 @@ async function sendMessage() {
                             }
                         }
                     } catch (e) {
-                        console.error('Parse error:', e);
+                        // console.error('Parse error:', e);
                     }
                 }
             }
@@ -1007,7 +1007,7 @@ async function sendMessage() {
             scrollToBottomIfNeeded();
         }
 
-        console.log('=== 响应接收完成 ===');
+        // console.log('=== 响应接收完成 ===');
 
         // 响应完成后，确保思考内容已更新
         if (hasThinkTag && thinkingElement) {
@@ -1026,7 +1026,7 @@ async function sendMessage() {
     } catch (error) {
         // 处理中止请求
         if (error.name === 'AbortError') {
-            console.log('请求已中止');
+            // console.log('请求已中止');
             // 如果对话已切换，不显示错误
             if (currentChatId !== chatIdAtStart) {
                 return;
@@ -1042,7 +1042,7 @@ async function sendMessage() {
             }
             messageContent.innerHTML = marked.parse(assistantMessage.content);
         } else {
-            console.error('Error:', error);
+            // console.error('Error:', error);
             assistantMessage.content = '抱歉，发生了错误: ' + error.message;
             if (loadingIndicator) {
                 loadingIndicator.style.display = 'none';
@@ -1118,7 +1118,7 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv) {
     
     try {
         // 第一步：让 AI 生成 SQL 查询
-        console.log('=== Text2SQL: 开始生成 SQL 查询 ===');
+        // console.log('=== Text2SQL: 开始生成 SQL 查询 ===');
         
         // 显示 SQL 生成状态
         messageContent.innerHTML = `
@@ -1183,7 +1183,7 @@ SELECT * FROM users;
         const sqlResult = await sqlResponse.json();
         const sqlContent = sqlResult.choices[0].message.content;
         
-        console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
+        // console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
         
         // 提取 SQL 语句
         const sqlMatch = sqlContent.match(/```sql\n([\s\S]*?)\n```/);
@@ -1237,7 +1237,7 @@ SELECT * FROM users;
         `;
         
         // 第二步：执行 SQL 查询
-        console.log('=== Text2SQL: 执行 SQL 查询 ===', sql);
+        // console.log('=== Text2SQL: 执行 SQL 查询 ===', sql);
         
         let queryResult;
         let queryError = null;
@@ -1268,7 +1268,7 @@ SELECT * FROM users;
             `;
             
             // 尝试让 AI 修正 SQL
-            console.log('=== Text2SQL: SQL 执行失败，尝试修正 ===');
+            // console.log('=== Text2SQL: SQL 执行失败，尝试修正 ===');
             
             // 这里可以实现重试逻辑
             // 暂时先返回错误信息
@@ -1303,7 +1303,7 @@ SELECT * FROM users;
         `;
         
         // 第三步：让 AI 分析结果并生成回答
-        console.log('=== Text2SQL: 分析查询结果 ===');
+        // console.log('=== Text2SQL: 分析查询结果 ===');
         
         // 构建结果分析提示词
         let resultData = '';
@@ -1511,7 +1511,7 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                             }
                         }
                     } catch (e) {
-                        console.error('解析响应失败:', e);
+                        // console.error('解析响应失败:', e);
                     }
                 }
             }
@@ -1529,10 +1529,10 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         }
         
     } catch (error) {
-        console.error('Text2SQL 处理失败:', error);
+        // console.error('Text2SQL 处理失败:', error);
         
         if (error.name === 'AbortError') {
-            console.log('请求被取消');
+            // console.log('请求被取消');
             return;
         }
         
@@ -1571,7 +1571,7 @@ function copyToClipboard(text) {
     navigator.clipboard.writeText(text).then(() => {
         showToast('SQL 已复制到剪贴板', 'info');
     }).catch(err => {
-        console.error('复制失败:', err);
+        // console.error('复制失败:', err);
         showToast('复制失败', 'warning');
     });
 }

@@ -833,7 +833,7 @@ class DatabaseManager {
             try {
                 await window.electronAPI.disconnectDB();
             } catch (error) {
-                console.error('断开数据库连接失败:', error);
+                // console.error('断开数据库连接失败:', error);
             }
         }
 
