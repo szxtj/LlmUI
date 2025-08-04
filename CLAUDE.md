@@ -23,92 +23,95 @@ Note: No testing or linting scripts are configured.
 
 ## Architecture
 
-### Main Process (`main.js`)
-- Creates frameless Electron window with custom titlebar
-- Manages IPC handlers for window controls and database operations
-- Initializes DatabaseHandler for MySQL operations
+### Core Application Flow
+1. **Electron Main Process** (`main.js`) creates frameless window and sets up IPC channels
+2. **Renderer Process** (`renderer.js`) handles chat UI and LLM communication
+3. **Database Connection** (`database.js`) manages MySQL connection UI and data loading
+4. **Data Flow**: Database → Full data dump → System prompt → LLM context → AI response
 
-### Database Layer (`database-handler.js`)
-- MySQL connection management using mysql2/promise
-- Key methods:
-  - `testConnection()`: Tests connection and retrieves database list
-  - `connect()`: Establishes database connection
-  - `getSchemaInfo()`: Retrieves complete table structures
-  - `getDataDump()`: Fetches ALL data from all tables (no limits)
-  - `executeQuery()`: Executes raw SQL queries
-- Uses parameterized queries for SQL injection protection
+### IPC Communication Pattern
+```
+Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandler
+```
+- All database operations go through IPC for security
+- Window controls (min/max/close) use IPC handlers
+- Database connections maintained in main process only
 
-### Renderer Process
-- **`renderer.js`**: Core chat functionality
-  - Manages chat sessions and message streaming
-  - Integrates with local LLM API (SSE-based streaming)
-  - Handles markdown rendering (marked.js) and code highlighting (highlight.js)
-  
-- **`database.js`**: Database UI and prompt generation
-  - Manages database connection modal
-  - Generates system prompts with complete database data
-  - Formats data as markdown tables for AI context
-  
-- **`storage.js`**: Chat persistence (localStorage)
-  - Manages chat session CRUD operations
-  
-- **`file-storage.js`**: File-based chat persistence
-  - Exports chats to `./record/` directory as JSON
-  - Supports Markdown export format
-  
-- **`settings.js`**: Settings management
-  - Dark mode toggle (persisted to localStorage)
-  - Query mode selection (full data vs smart query - note: smart query not implemented)
-  
-- **`preload.js`**: Secure IPC bridge
-  - Exposes limited API to renderer via contextBridge
+### State Management
+- **Chat State**: Managed in `renderer.js` with `currentChatId` and `currentMessages`
+- **Database State**: Singleton `DatabaseManager` instance in `database.js`
+- **Settings**: Persisted to localStorage via `settings.js`
+- **Chat Storage**: Dual persistence - localStorage (primary) and file system (backup)
 
-### UI Features
+### Streaming Architecture
+- Uses Server-Sent Events (SSE) for LLM responses
+- `AbortController` for cancellable requests (stored in `currentAbortController`)
+- Stream parsing handles both thinking blocks and content
+- Real-time UI updates during streaming
 
-1. **Theme System**:
-   - Dark mode (default) and light mode support
-   - CSS custom properties for theming
-   - Smooth 0.5s transitions between themes
-   - Glass morphism effects with backdrop blur
+### Database Integration Pattern
+1. **Connection**: Modal UI → IPC → DatabaseHandler → MySQL
+2. **Data Loading**: 
+   - `getSchemaInfo()` - Table structures
+   - `getDataDump()` - ALL rows from ALL tables (no pagination)
+3. **System Prompt Generation**: Complete data formatted as markdown tables
+4. **Query Modes**:
+   - **Full Data Mode**: Loads everything into context (default)
+   - **Smart Query Mode**: Uses Text2SQL (experimental, see `handleSmartQueryMode`)
 
-2. **Chinese Localization**:
-   - Interface entirely in Chinese (zh-CN)
-   - All UI text, messages, and comments in Chinese
-   - No i18n framework - hardcoded Chinese text
+### UI Component Architecture
+- **Custom Window Controls**: Frameless design with custom titlebar
+- **Modal System**: Settings and database connection modals
+- **Toast Notifications**: Non-blocking feedback system
+- **Message Rendering**: Markdown + code highlighting with copy functionality
+- **Thinking Display**: Collapsible thinking process visualization
 
-3. **Custom Components**:
-   - Toast notification system
-   - Modal dialogs (settings, database connection)
-   - Custom styled select dropdowns
-   - Frameless window with custom controls
+### Security Considerations
+- Context isolation enabled
+- No nodeIntegration in renderer
+- Parameterized queries for SQL injection protection
+- All file operations through IPC
 
-### Key Implementation Details
+### Performance Considerations
+- **Memory Usage**: Entire database loaded into memory - monitor with large DBs
+- **Token Limits**: System prompts can be very large with full data dumps
+- **Streaming**: Prevents UI blocking during long responses
+- **Auto-scroll**: Smart scrolling that preserves user position
 
-1. **Database Integration Pattern**:
-   - On connection, fetches ALL data from database (not samples)
-   - Includes complete data in system prompt as markdown tables
-   - AI analyzes data directly without SQL generation
+## Important Implementation Details
 
-2. **Security Model**:
-   - Context isolation enabled
-   - No nodeIntegration in renderer
-   - All system operations go through IPC
+### Database Connection Lifecycle
+1. User clicks DB icon → Modal opens
+2. Test connection → Fetch database list
+3. Select database → Confirm connection
+4. Load schema → Load all data → Generate system prompt
+5. Append database info to all future messages
 
-3. **Resource Management**:
-   - All assets (CSS, JS) are local - no external dependencies
-   - Custom SVG icons embedded inline
-   - Supports fully offline operation (except LLM API)
+### Message Processing Pipeline
+1. User input → Check if DB connected
+2. Build messages array with system prompt
+3. Send to LLM API with streaming enabled
+4. Parse SSE stream for thinking/content blocks
+5. Update UI in real-time
+6. Save to storage on completion
 
-4. **LLM Integration**:
-   - Expects local API at `http://127.0.0.1:5000/v1/chat/completions`
-   - Uses Server-Sent Events for streaming responses
-   - AbortController for canceling ongoing requests
+### Theme System
+- CSS custom properties define colors
+- `body.light-mode` class toggles theme
+- Smooth transitions via CSS
+- Theme preference persisted to localStorage
 
-## Important Notes
+### Chinese Localization
+- All UI text hardcoded in Chinese
+- No i18n framework - direct Chinese strings
+- Comments and documentation in Chinese
+- Error messages in Chinese
 
-- The app loads COMPLETE database data, not samples - ensure databases aren't too large
-- System prompts include full data dumps formatted as markdown tables
-- No SQL query generation - AI works directly with provided data
-- All resources are local except the LLM API endpoint
-- Interface is Chinese-only with no internationalization support
-- Chat files stored in `./record/` directory (gitignored)
+## Critical Notes
+
+- **Full Data Loading**: The app loads COMPLETE database data - ensure DBs aren't too large
+- **No Pagination**: All data fetched at once - can cause memory issues
+- **Offline Operation**: Everything local except LLM API endpoint
+- **File Storage**: Chat exports go to `./record/` directory (gitignored)
+- **Smart Query Mode**: Incomplete implementation - Text2SQL is experimental
+- **Console Logs**: Most debug logs commented out for production
