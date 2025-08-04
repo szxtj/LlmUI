@@ -580,6 +580,115 @@ function escapeHtml(text) {
 }
 
 
+// 解析并渲染图表
+function renderChartFromContent(content, messageElement) {
+    // 查找 chart 代码块
+    const chartRegex = /```chart\n([\s\S]*?)\n```/g;
+    let match;
+    const charts = [];
+    
+    while ((match = chartRegex.exec(content)) !== null) {
+        try {
+            const chartConfig = JSON.parse(match[1]);
+            charts.push({ config: chartConfig, originalText: match[0] });
+        } catch (e) {
+            console.error('图表配置解析错误:', e);
+        }
+    }
+    
+    if (charts.length === 0) return content;
+    
+    // 替换图表代码块为占位符
+    let processedContent = content;
+    charts.forEach((chart, index) => {
+        const chartId = `chart-${Date.now()}-${index}`;
+        const placeholder = `<div class="chart-container" id="${chartId}"></div>`;
+        processedContent = processedContent.replace(chart.originalText, placeholder);
+        
+        // 延迟渲染图表，确保DOM已更新
+        setTimeout(() => {
+            const chartContainer = document.getElementById(chartId);
+            if (chartContainer) {
+                const canvas = document.createElement('canvas');
+                chartContainer.appendChild(canvas);
+                
+                // 判断当前主题
+                const isDarkMode = !document.body.classList.contains('light-mode');
+                
+                // 根据主题设置颜色
+                const textColor = isDarkMode ? '#ffffff' : '#333333';
+                const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+                
+                // 构建图表配置，为两种模式都设置明确的颜色
+                const chartOptions = {
+                    ...chart.config.options,
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        ...chart.config.options?.plugins,
+                        legend: {
+                            ...chart.config.options?.plugins?.legend,
+                            labels: {
+                                ...chart.config.options?.plugins?.legend?.labels,
+                                color: textColor,
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        },
+                        title: {
+                            ...chart.config.options?.plugins?.title,
+                            color: textColor,
+                            font: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ...chart.config.options?.scales?.x,
+                            ticks: {
+                                ...chart.config.options?.scales?.x?.ticks,
+                                color: textColor,
+                                font: {
+                                    size: 12
+                                }
+                            },
+                            grid: {
+                                ...chart.config.options?.scales?.x?.grid,
+                                color: gridColor
+                            }
+                        },
+                        y: {
+                            ...chart.config.options?.scales?.y,
+                            ticks: {
+                                ...chart.config.options?.scales?.y?.ticks,
+                                color: textColor,
+                                font: {
+                                    size: 12
+                                }
+                            },
+                            grid: {
+                                ...chart.config.options?.scales?.y?.grid,
+                                color: gridColor
+                            }
+                        }
+                    }
+                };
+                
+                // 使用Chart.js渲染图表
+                new Chart(canvas, {
+                    ...chart.config,
+                    options: chartOptions
+                });
+            }
+        }, 100);
+    });
+    
+    return processedContent;
+}
+
 // 处理思考内容 - 用于流式响应完成后
 function processThinkingContent(messageElement, content) {
     const thinkRegex = /<(?:think|thinking)>([\s\S]*?)<!-- duration: ([\d.]+)s -->[\s\S]*?<\/(?:think|thinking)>/;
@@ -616,7 +725,8 @@ function processThinkingContent(messageElement, content) {
         if (resultContent) {
             const resultDiv = document.createElement('div');
             resultDiv.className = 'message-result';
-            resultDiv.innerHTML = marked.parse(resultContent);
+            const chartProcessedContent = renderChartFromContent(resultContent, messageElement);
+            resultDiv.innerHTML = marked.parse(chartProcessedContent);
             messageElement.appendChild(resultDiv);
         }
     } else {
@@ -650,12 +760,14 @@ function processThinkingContent(messageElement, content) {
             if (resultContent) {
                 const resultDiv = document.createElement('div');
                 resultDiv.className = 'message-result';
-                resultDiv.innerHTML = marked.parse(resultContent);
+                const chartProcessedContent = renderChartFromContent(resultContent, messageElement);
+                resultDiv.innerHTML = marked.parse(chartProcessedContent);
                 messageElement.appendChild(resultDiv);
             }
         } else {
             // 没有思考内容，直接显示
-            messageElement.innerHTML = marked.parse(content);
+            const chartProcessedContent = renderChartFromContent(content, messageElement);
+            messageElement.innerHTML = marked.parse(chartProcessedContent);
         }
     }
 }
@@ -995,7 +1107,8 @@ async function sendMessage() {
                                 if (loadingIndicator && assistantMessage.content.trim()) {
                                     loadingIndicator.style.display = 'none';
                                 }
-                                messageContent.innerHTML = marked.parse(assistantMessage.content);
+                                const chartProcessedContent = renderChartFromContent(assistantMessage.content, messageText);
+                                messageContent.innerHTML = marked.parse(chartProcessedContent);
                             }
                         }
                     } catch (e) {
@@ -1163,7 +1276,10 @@ SELECT * FROM users;
             body: JSON.stringify({
                 model: modelConfig.model,
                 messages: [
-                    ...currentMessages.slice(0, -2), // 不包括最后的用户消息和空的助手消息
+                    { 
+                        role: 'system', 
+                        content: '你是一个专业的数据库查询助手，精通MySQL语法。请根据用户的需求生成准确的SQL查询语句。'
+                    },
                     { 
                         role: 'user', 
                         content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getSchemaPrompt() : '')
@@ -1339,7 +1455,29 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
 1. 直接回答问题，不要提及 SQL 查询过程
 2. 如果数据量大，进行适当的总结和分析
 3. 使用友好、易懂的语言
-4. 如果结果为空，解释可能的原因`;
+4. 如果结果为空，解释可能的原因
+5. 如果数据适合可视化展示（如趋势、对比、分布等），请生成一个 Chart.js 配置的图表，格式如下：
+\`\`\`chart
+{
+  "type": "bar|line|pie|doughnut|radar|polarArea",
+  "data": {
+    "labels": ["标签1", "标签2", ...],
+    "datasets": [{
+      "label": "数据集名称",
+      "data": [数值1, 数值2, ...],
+      "backgroundColor": "颜色或颜色数组",
+      "borderColor": "边框颜色"
+    }]
+  },
+  "options": {
+    "title": {
+      "display": true,
+      "text": "图表标题"
+    }
+  }
+}
+\`\`\`
+注意：只在数据适合可视化时才生成图表配置`;
         
         // 显示分析状态
         messageContent.innerHTML += `
@@ -1500,14 +1638,16 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                                     const resultContent = analysisContent.substring(thinkEnd + thinkEndMatch[0].length);
                                     const resultDiv = answerContent.querySelector('.message-result');
                                     if (resultDiv) {
-                                        resultDiv.innerHTML = marked.parse(resultContent);
+                                        const chartProcessedContent = renderChartFromContent(resultContent, answerContent);
+                                        resultDiv.innerHTML = marked.parse(chartProcessedContent);
                                     }
                                 }
                             }
                             
                             // 如果没有思考标签，直接显示内容
                             if (!hasThinkTag) {
-                                answerContent.innerHTML = marked.parse(analysisContent);
+                                const chartProcessedContent = renderChartFromContent(analysisContent, answerContent);
+                                answerContent.innerHTML = marked.parse(chartProcessedContent);
                             }
                         }
                     } catch (e) {
