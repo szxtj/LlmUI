@@ -3,3 +3,5 @@ record
 .vscode
 .kiro
 .claude
+build
+dist
