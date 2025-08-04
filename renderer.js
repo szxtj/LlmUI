@@ -1396,6 +1396,12 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         let buffer = '';
         let analysisContent = '';
         
+        // 思考标签状态管理
+        let hasThinkTag = false;
+        let thinkingStartTime = null;
+        let thinkingElement = null;
+        let isInThinking = false;
+        
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
@@ -1414,7 +1420,94 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                         const content = parsed.choices?.[0]?.delta?.content;
                         if (content) {
                             analysisContent += content;
-                            answerContent.innerHTML = marked.parse(analysisContent);
+                            
+                            // 检测思考标签开始
+                            if (!hasThinkTag && (analysisContent.includes('<think>') || analysisContent.includes('<thinking>'))) {
+                                hasThinkTag = true;
+                                isInThinking = true;
+                                thinkingStartTime = Date.now();
+                                
+                                // 清空最终回答容器，准备显示思考内容
+                                answerContent.innerHTML = '';
+                                thinkingElement = document.createElement('div');
+                                thinkingElement.className = 'thinking-container thinking-active';
+                                thinkingElement.innerHTML = `
+                                    <button class="thinking-toggle">
+                                        <span class="thinking-indicator"></span>
+                                        <span>Thinking...</span>
+                                        <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="6 9 12 15 18 9"></polyline>
+                                        </svg>
+                                    </button>
+                                    <div class="thinking-content"></div>
+                                `;
+                                answerContent.appendChild(thinkingElement);
+                            }
+                            
+                            // 实时更新思考内容
+                            if (hasThinkTag && isInThinking && thinkingElement) {
+                                const thinkTagPattern = /<(?:think|thinking)>([\s\S]*?)$/;
+                                const currentMatch = analysisContent.match(thinkTagPattern);
+                                if (currentMatch) {
+                                    const currentThinkingContent = currentMatch[1];
+                                    const contentDiv = thinkingElement.querySelector('.thinking-content');
+                                    if (contentDiv) {
+                                        contentDiv.innerHTML = marked.parse(currentThinkingContent);
+                                    }
+                                }
+                            }
+                            
+                            // 检测思考标签结束
+                            if (isInThinking && (analysisContent.includes('</think>') || analysisContent.includes('</thinking>'))) {
+                                isInThinking = false;
+                                
+                                // 更新思考状态为完成
+                                const duration = ((Date.now() - thinkingStartTime) / 1000).toFixed(1);
+                                
+                                // 在内容中嵌入计时信息
+                                const thinkEndTag = analysisContent.includes('</think>') ? '</think>' : '</thinking>';
+                                const insertPos = analysisContent.indexOf(thinkEndTag);
+                                if (insertPos !== -1) {
+                                    analysisContent = 
+                                        analysisContent.slice(0, insertPos) +
+                                        `<!-- duration: ${duration}s -->` +
+                                        analysisContent.slice(insertPos);
+                                }
+                                
+                                thinkingElement.classList.remove('thinking-active');
+                                thinkingElement.querySelector('.thinking-toggle').innerHTML = `
+                                    <svg class="thinking-complete" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                    <span>思考完成 (${duration}s)</span>
+                                    <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                `;
+                                
+                                // 创建结果区域
+                                const resultDiv = document.createElement('div');
+                                resultDiv.className = 'message-result';
+                                answerContent.appendChild(resultDiv);
+                            }
+                            
+                            // 显示结果内容（思考结束后）
+                            if (hasThinkTag && !isInThinking) {
+                                const thinkEndMatch = analysisContent.match(/<\/(?:think|thinking)>/);
+                                if (thinkEndMatch) {
+                                    const thinkEnd = analysisContent.indexOf(thinkEndMatch[0]);
+                                    const resultContent = analysisContent.substring(thinkEnd + thinkEndMatch[0].length);
+                                    const resultDiv = answerContent.querySelector('.message-result');
+                                    if (resultDiv) {
+                                        resultDiv.innerHTML = marked.parse(resultContent);
+                                    }
+                                }
+                            }
+                            
+                            // 如果没有思考标签，直接显示内容
+                            if (!hasThinkTag) {
+                                answerContent.innerHTML = marked.parse(analysisContent);
+                            }
                         }
                     } catch (e) {
                         console.error('解析响应失败:', e);
