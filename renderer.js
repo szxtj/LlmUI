@@ -552,7 +552,10 @@ function renderMessages() {
         });
     }
 
-    scrollToBottomIfNeeded();
+    // 加载历史对话时总是滚动到底部
+    setTimeout(() => {
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }, 100);
 }
 
 // 检查是否应该自动滚动到底部
@@ -1043,8 +1046,16 @@ async function sendMessage() {
                 { role: 'user', content: currentUserMessage.content }
             ];
         } else {
-            // 普通对话模式：包含历史记录
-            messagesToSend = currentMessages.slice(0, -1);
+            // 普通对话模式和智能模式：包含历史记录
+            // 使用原始内容（如果有的话）以避免发送数据库提示词
+            messagesToSend = currentMessages.slice(0, -1).map(msg => {
+                if (msg.role === 'user' && msg.originalContent) {
+                    // 如果有原始内容，使用原始内容
+                    return { role: msg.role, content: msg.originalContent };
+                }
+                // 助手消息或没有原始内容的消息，保持原样
+                return { role: msg.role, content: msg.content };
+            });
         }
         
         let reader;
@@ -1402,8 +1413,30 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv) {
         `;
         loadingIndicator.style.display = 'none';
         
+        // 获取上下文（只取最近的一轮对话）
+        let contextInfo = '';
+        if (currentMessages.length >= 2) {
+            // 获取倒数第二条消息（应该是上一个用户消息）
+            const prevUserMsg = currentMessages[currentMessages.length - 2];
+            if (prevUserMsg.role === 'user' && prevUserMsg.originalContent) {
+                // 查找对应的助手回复
+                let prevAssistantMsg = null;
+                for (let i = currentMessages.length - 2; i >= 0; i--) {
+                    if (currentMessages[i].role === 'assistant' && i > currentMessages.indexOf(prevUserMsg)) {
+                        prevAssistantMsg = currentMessages[i];
+                        break;
+                    }
+                }
+                
+                if (prevAssistantMsg && prevAssistantMsg.content.includes('SQL 查询分析')) {
+                    // 提取上一次的查询结果摘要
+                    contextInfo = `\n\n参考上下文：\n上一个问题：${prevUserMsg.originalContent}\n（注意：如果当前问题中的代词可能指向上一个问题的结果，请理解并生成相应的SQL）`;
+                }
+            }
+        }
+        
         // 构建生成 SQL 的提示词
-        const sqlGenerationPrompt = `${message}
+        const sqlGenerationPrompt = `${message}${contextInfo}
 
 请根据用户的问题生成 MySQL SQL 查询语句。
 
@@ -1427,7 +1460,7 @@ SELECT * FROM users;
         const sqlMessages = [
             { 
                 role: 'system', 
-                content: '你是一个专业的数据库查询助手，精通MySQL语法。请根据用户的需求生成准确的SQL查询语句。'
+                content: '你是一个专业的数据库查询助手，精通MySQL语法。'
             },
             { 
                 role: 'user', 
@@ -1457,10 +1490,7 @@ SELECT * FROM users;
                     messages: sqlMessages,
                     stream: false,
                     temperature: 0.3,
-                    max_tokens: 6000,
-                    thinking: {
-                        type: 'disabled'  // SQL生成时关闭思考模式，确保只返回纯SQL
-                    }
+                    max_tokens: 6000
                 }),
                 signal: currentAbortController.signal
             });
@@ -1650,8 +1680,27 @@ SELECT * FROM users;
             });
         }
         
+        // 获取分析的上下文（与SQL生成时相同的逻辑）
+        let analysisContextInfo = '';
+        if (currentMessages.length >= 3) {  // 至少需要3条消息（之前的用户+助手+当前用户）
+            // 获取上一轮对话
+            for (let i = currentMessages.length - 3; i >= 0; i--) {
+                if (currentMessages[i].role === 'user' && currentMessages[i].originalContent) {
+                    const prevUserMsg = currentMessages[i];
+                    // 查找对应的助手回复
+                    if (i + 1 < currentMessages.length && currentMessages[i + 1].role === 'assistant') {
+                        const prevAssistantMsg = currentMessages[i + 1];
+                        if (prevAssistantMsg.content.includes('SQL 查询分析')) {
+                            analysisContextInfo = `\n参考上下文：\n上一个问题：${prevUserMsg.originalContent}\n（注意：当前问题可能与上一个问题相关，请在回答时考虑上下文）\n`;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        
         const analysisPrompt = `用户问题：${message}
-
+${analysisContextInfo}
 执行的 SQL 查询：
 \`\`\`sql
 ${sql}
@@ -1705,7 +1754,7 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         // 发送分析请求
         let analysisReader;
         const analysisMessages = [
-            { role: 'system', content: '你是一个数据分析助手，请根据 SQL 查询结果为用户提供清晰、准确的答案。' },
+            { role: 'system', content: '你是一个数据分析助手。' },
             { role: 'user', content: analysisPrompt }
         ];
         

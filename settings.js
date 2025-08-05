@@ -448,7 +448,14 @@ class SettingsManager {
                     this.saveSettings();
                     this.updateProviderVisibility();
 
-                    const providerName = e.target.value === 'gemini' ? 'Gemini' : '本地LLM';
+                    let providerName;
+                    if (e.target.value === 'gemini') {
+                        providerName = 'Gemini';
+                    } else if (e.target.value === 'glm') {
+                        providerName = 'GLM';
+                    } else {
+                        providerName = '本地LLM';
+                    }
                     showToast(`已切换到 ${providerName}`, 'info');
                 }
             });
