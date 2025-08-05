@@ -2,9 +2,9 @@
 class SettingsManager {
     constructor() {
         this.settings = {
-            darkMode: false,  // 默认浅色模式
+            darkMode: true,  // 默认深色模式
             queryMode: 'smart',  // 默认智能查询模式
-            modelProvider: 'local',  // 'local' 或 'gemini'
+            modelProvider: 'gemini',  // 默认使用 Gemini
             // 模型配置
             models: {
                 // 本地 LLM 配置
@@ -23,7 +23,8 @@ class SettingsManager {
                 },
                 // Gemini 配置
                 gemini: {
-                    model: 'gemini-2.5-flash'  // 默认模型
+                    model: 'gemini-2.5-flash',  // 默认模型
+                    apiKey: 'AIzaSyDCIJujjm2Q1fAWyJK7vXbbXWc3wKJXkG8'  // 默认测试API Key
                 }
             }
         };
@@ -113,6 +114,11 @@ class SettingsManager {
         if (geminiModel) {
             geminiModel.value = this.settings.models.gemini.model;
         }
+        
+        const geminiApiKey = document.getElementById('geminiApiKey');
+        if (geminiApiKey) {
+            geminiApiKey.value = this.settings.models.gemini.apiKey || '';
+        }
 
 
 
@@ -149,7 +155,7 @@ class SettingsManager {
         if (this.settings.modelProvider === 'gemini') {
             if (geminiSettings) geminiSettings.style.display = 'block';
             if (localSettings) localSettings.style.display = 'none';
-            this.checkGeminiStatus();
+            this.updateGeminiApiKey();
         } else {
             if (geminiSettings) geminiSettings.style.display = 'none';
             if (localSettings) localSettings.style.display = 'block';
@@ -169,7 +175,7 @@ class SettingsManager {
                 statusElement.classList.add('success');
                 statusElement.classList.remove('error');
             } else {
-                statusElement.textContent = '请设置环境变量 GEMINI_API_KEY';
+                statusElement.textContent = '请输入 API Key';
                 statusElement.classList.add('error');
                 statusElement.classList.remove('success');
             }
@@ -177,6 +183,44 @@ class SettingsManager {
             statusElement.textContent = '检查失败';
             statusElement.classList.add('error');
             statusElement.classList.remove('success');
+        }
+    }
+    
+    // 更新 Gemini API Key
+    async updateGeminiApiKey() {
+        const apiKey = this.settings.models.gemini.apiKey;
+        if (!apiKey) {
+            await this.checkGeminiStatus();
+            return;
+        }
+        
+        const statusElement = document.getElementById('geminiStatus');
+        if (statusElement) {
+            statusElement.textContent = '正在验证 API Key...';
+            statusElement.classList.remove('success', 'error');
+        }
+        
+        try {
+            const isInitialized = await window.electronAPI.updateGeminiKey(apiKey);
+            if (isInitialized) {
+                if (statusElement) {
+                    statusElement.textContent = 'API Key 已配置 ✓';
+                    statusElement.classList.add('success');
+                    statusElement.classList.remove('error');
+                }
+            } else {
+                if (statusElement) {
+                    statusElement.textContent = 'API Key 无效';
+                    statusElement.classList.add('error');
+                    statusElement.classList.remove('success');
+                }
+            }
+        } catch (error) {
+            if (statusElement) {
+                statusElement.textContent = '验证失败';
+                statusElement.classList.add('error');
+                statusElement.classList.remove('success');
+            }
         }
     }
     
@@ -316,6 +360,16 @@ class SettingsManager {
                 this.settings.models.smart.apiUrl = e.target.value;
                 this.saveSettings();
                 this.checkLocalStatus();
+            });
+        }
+        
+        // Gemini API Key 配置
+        const geminiApiKey = document.getElementById('geminiApiKey');
+        if (geminiApiKey) {
+            geminiApiKey.addEventListener('input', (e) => {
+                this.settings.models.gemini.apiKey = e.target.value;
+                this.saveSettings();
+                this.updateGeminiApiKey();
             });
         }
 

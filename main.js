@@ -113,7 +113,7 @@ ipcMain.handle('db-get-sample-data', async (event, limit) => {
 ipcMain.handle('gemini-chat', async (event, messages, options) => {
   try {
     if (!geminiHandler.isInitialized()) {
-      throw new Error('Gemini API not initialized. Please check GEMINI_API_KEY environment variable.');
+      throw new Error('Gemini API not initialized. Please configure API Key in settings.');
     }
     return await geminiHandler.chat(messages, options);
   } catch (error) {
@@ -125,7 +125,7 @@ ipcMain.handle('gemini-chat', async (event, messages, options) => {
 ipcMain.handle('gemini-chat-stream', async (event, messages, options) => {
   try {
     if (!geminiHandler.isInitialized()) {
-      throw new Error('Gemini API not initialized. Please check GEMINI_API_KEY environment variable.');
+      throw new Error('Gemini API not initialized. Please configure API Key in settings.');
     }
     
     const stream = await geminiHandler.chatStream(messages, options);
@@ -143,6 +143,11 @@ ipcMain.handle('gemini-chat-stream', async (event, messages, options) => {
 });
 
 ipcMain.handle('gemini-check', async () => {
+  return geminiHandler.isInitialized();
+});
+
+ipcMain.handle('gemini-update-key', async (event, apiKey) => {
+  geminiHandler.updateApiKey(apiKey);
   return geminiHandler.isInitialized();
 });
 

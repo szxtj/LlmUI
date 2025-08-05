@@ -25,5 +25,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Gemini API
   geminiChat: (messages, options) => ipcRenderer.invoke('gemini-chat', messages, options),
   geminiChatStream: (messages, options) => ipcRenderer.invoke('gemini-chat-stream', messages, options),
-  checkGemini: () => ipcRenderer.invoke('gemini-check')
+  checkGemini: () => ipcRenderer.invoke('gemini-check'),
+  updateGeminiKey: (apiKey) => ipcRenderer.invoke('gemini-update-key', apiKey)
 });

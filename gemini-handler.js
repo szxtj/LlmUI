@@ -3,13 +3,12 @@ const OpenAI = require('openai');
 class GeminiHandler {
     constructor() {
         this.client = null;
-        this.initClient();
     }
 
-    initClient() {
-        const apiKey = process.env.GEMINI_API_KEY;
+    initClient(apiKey) {
         if (!apiKey) {
-            console.warn('GEMINI_API_KEY environment variable not set');
+            console.warn('Gemini API key not provided');
+            this.client = null;
             return;
         }
 
@@ -18,10 +17,14 @@ class GeminiHandler {
             baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/"
         });
     }
+    
+    updateApiKey(apiKey) {
+        this.initClient(apiKey);
+    }
 
     async chat(messages, options = {}) {
         if (!this.client) {
-            throw new Error('Gemini API client not initialized. Please check your GEMINI_API_KEY.');
+            throw new Error('Gemini API client not initialized. Please configure API Key in settings.');
         }
 
         try {
