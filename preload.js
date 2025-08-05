@@ -26,5 +26,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   geminiChat: (messages, options) => ipcRenderer.invoke('gemini-chat', messages, options),
   geminiChatStream: (messages, options) => ipcRenderer.invoke('gemini-chat-stream', messages, options),
   checkGemini: () => ipcRenderer.invoke('gemini-check'),
-  updateGeminiKey: (apiKey) => ipcRenderer.invoke('gemini-update-key', apiKey)
+  updateGeminiKey: (apiKey) => ipcRenderer.invoke('gemini-update-key', apiKey),
+  
+  // Storage API
+  getAllChats: () => ipcRenderer.invoke('storage-get-all-chats'),
+  getChat: (chatId) => ipcRenderer.invoke('storage-get-chat', chatId),
+  saveChat: (chatData) => ipcRenderer.invoke('storage-save-chat', chatData),
+  deleteChat: (chatId) => ipcRenderer.invoke('storage-delete-chat', chatId),
+  clearAllChats: () => ipcRenderer.invoke('storage-clear-all-chats'),
+  loadSettings: () => ipcRenderer.invoke('storage-load-settings'),
+  saveSettings: (settings) => ipcRenderer.invoke('storage-save-settings', settings),
+  migrateStorage: (type, data) => ipcRenderer.invoke('storage-migrate', type, data)
 });

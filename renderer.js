@@ -34,12 +34,8 @@ function showToast(message, type = 'warning', duration = 3000) {
     }, duration);
 }
 
-const chatContainer = document.getElementById('chatContainer');
-const messageInput = document.getElementById('messageInput');
-const sendBtn = document.getElementById('sendBtn');
-const newChatBtn = document.getElementById('newChatBtn');
-const chatList = document.getElementById('chatList');
-const welcomeMessage = document.getElementById('welcomeMessage');
+// DOM元素将在init函数中初始化
+let chatContainer, messageInput, sendBtn, newChatBtn, chatList, welcomeMessage;
 
 marked.setOptions({
     highlight: function (code, lang) {
@@ -51,12 +47,30 @@ marked.setOptions({
     breaks: true
 });
 
-function init() {
+async function init() {
+    // 初始化DOM元素
+    chatContainer = document.getElementById('chatContainer');
+    messageInput = document.getElementById('messageInput');
+    sendBtn = document.getElementById('sendBtn');
+    newChatBtn = document.getElementById('newChatBtn');
+    chatList = document.getElementById('chatList');
+    welcomeMessage = document.getElementById('welcomeMessage');
+    
+    // 验证元素是否存在
+    if (!chatList) {
+        console.error('Critical DOM elements not found!');
+        return;
+    }
+    
     // 先设置空状态，不自动加载对话
     setEmptyState();
 
     // 加载对话列表但不自动选择
-    loadChatListWithoutAutoSelect();
+    try {
+        await loadChatListWithoutAutoSelect();
+    } catch (error) {
+        console.error('Failed to load chat list:', error);
+    }
 
     // 使用事件委托处理思考内容和提示词的点击事件
     chatContainer.addEventListener('click', (e) => {
@@ -232,7 +246,7 @@ function setEmptyState() {
     }
 }
 
-function createNewChat() {
+async function createNewChat() {
     // 如果正在生成内容，阻止新建
     if (isStreaming) {
         showToast('正在生成内容，请稍后再新建对话');
@@ -266,13 +280,13 @@ function createNewChat() {
         createdAt: new Date().toISOString()
     };
 
-    ChatStorage.saveChat(chatItem);
+    await ChatStorage.saveChat(chatItem);
 
     // 先更新输入框状态
     updateInputState();
 
     // 然后加载对话列表
-    loadChatList();
+    await loadChatList();
 
     // 简单地聚焦输入框
     setTimeout(() => {
@@ -285,8 +299,14 @@ function createNewChat() {
     }
 }
 
-function loadChatListWithoutAutoSelect() {
-    const chats = ChatStorage.getAllChats();
+async function loadChatListWithoutAutoSelect() {
+    const chats = await ChatStorage.getAllChats();
+    
+    if (!chatList) {
+        console.error('chatList element not found!');
+        return;
+    }
+    
     chatList.innerHTML = '';
 
     if (chats.length === 0) {
@@ -297,8 +317,12 @@ function loadChatListWithoutAutoSelect() {
         chatList.appendChild(emptyState);
     } else {
         chats.forEach(chat => {
-            const chatItem = createChatListItem(chat);
-            chatList.appendChild(chatItem);
+            try {
+                const chatItem = createChatListItem(chat);
+                chatList.appendChild(chatItem);
+            } catch (error) {
+                console.error('Error creating chat item:', error, chat);
+            }
         });
 
         // 高亮当前选中的对话
@@ -311,8 +335,8 @@ function loadChatListWithoutAutoSelect() {
     }
 }
 
-function loadChatList() {
-    const chats = ChatStorage.getAllChats();
+async function loadChatList() {
+    const chats = await ChatStorage.getAllChats();
     chatList.innerHTML = '';
 
     if (chats.length === 0) {
@@ -328,8 +352,12 @@ function loadChatList() {
         }
     } else {
         chats.forEach(chat => {
-            const chatItem = createChatListItem(chat);
-            chatList.appendChild(chatItem);
+            try {
+                const chatItem = createChatListItem(chat);
+                chatList.appendChild(chatItem);
+            } catch (error) {
+                console.error('Error creating chat item:', error, chat);
+            }
         });
 
         // 高亮当前选中的对话
@@ -398,9 +426,9 @@ function createChatListItem(chat) {
         executeDelete(chat.id);
     });
 
-    div.addEventListener('click', (e) => {
+    div.addEventListener('click', async (e) => {
         if (!e.target.closest('.chat-actions')) {
-            selectChat(chat.id);
+            await selectChat(chat.id);
         }
     });
 
@@ -411,14 +439,14 @@ function createChatListItem(chat) {
     return div;
 }
 
-function selectChat(chatId) {
+async function selectChat(chatId) {
     // 如果正在生成内容，阻止切换
     if (isStreaming) {
         showToast('正在生成内容，请稍后再切换对话');
         return;
     }
 
-    const chat = ChatStorage.getChat(chatId);
+    const chat = await ChatStorage.getChat(chatId);
     if (!chat) return;
 
     currentChatId = chatId;
@@ -479,11 +507,11 @@ function showDeleteConfirmation(chatId) {
 }
 
 // 执行删除操作
-function executeDelete(chatId) {
-    ChatStorage.deleteChat(chatId);
+async function executeDelete(chatId) {
+    await ChatStorage.deleteChat(chatId);
 
     if (chatId === currentChatId) {
-        const chats = ChatStorage.getAllChats();
+        const chats = await ChatStorage.getAllChats();
         if (chats.length > 0) {
             // 选择第一个对话
             selectChat(chats[0].id);
@@ -494,7 +522,7 @@ function executeDelete(chatId) {
     }
 
     // 重新加载对话列表
-    loadChatList();
+    await loadChatList();
 }
 
 // 保留原函数以兼容可能的外部调用
@@ -987,7 +1015,7 @@ async function sendMessage() {
         // 完成后更新状态
         isStreaming = false;
         updateInputState();
-        loadChatList();
+        await loadChatList();
         
         // 清除 abort controller
         if (currentChatId === chatIdAtStart && currentAbortController) {
@@ -1259,13 +1287,13 @@ async function sendMessage() {
         // 生成完成
 
         // 生成完成后保存对话（无论是否切换）
-        const chat = ChatStorage.getChat(chatIdAtStart);
+        const chat = await ChatStorage.getChat(chatIdAtStart);
         if (chat) {
             // 更新对话消息
             const messagesCopy = [...currentMessages];
             if (chatIdAtStart !== currentChatId) {
                 // 如果已切换对话，从保存的聊天中获取正确的消息列表
-                const savedChat = ChatStorage.getChat(chatIdAtStart);
+                const savedChat = await ChatStorage.getChat(chatIdAtStart);
                 if (savedChat) {
                     // 找到对应的助手消息并更新
                     const lastMessage = savedChat.messages[savedChat.messages.length - 1];
@@ -1278,13 +1306,20 @@ async function sendMessage() {
                 chat.messages = messagesCopy;
             }
 
-            ChatStorage.saveChat(chat);
+            // 保存对话时，确保保留所有字段
+            await ChatStorage.saveChat({
+                ...chat,
+                messages: chat.messages,
+                title: chat.messages.length > 0 && chat.messages[0].role === 'user' 
+                    ? (chat.messages[0].originalContent || chat.messages[0].content).substring(0, 50) + '...'
+                    : chat.title
+            });
 
             // 如果当前对话，更新UI
             if (currentChatId === chatIdAtStart) {
                 isStreaming = false;
                 updateInputState();
-                loadChatList();
+                await loadChatList();
             }
         }
 
@@ -1295,13 +1330,13 @@ async function sendMessage() {
     }
 }
 
-function exportCurrentChat() {
+async function exportCurrentChat() {
     if (!currentChatId || currentMessages.length === 0) {
         alert('没有可导出的对话');
         return;
     }
 
-    const chat = ChatStorage.getChat(currentChatId);
+    const chat = await ChatStorage.getChat(currentChatId);
     if (!chat) return;
 
     const content = ChatStorage.exportChatAsMarkdown(chat);
@@ -1421,10 +1456,16 @@ SELECT * FROM users;
             assistantMessage.content = sqlContent;
             
             // 保存对话
-            const chat = ChatStorage.getChat(chatIdAtStart);
+            const chat = await ChatStorage.getChat(chatIdAtStart);
             if (chat) {
-                chat.messages = [...currentMessages];
-                ChatStorage.saveChat(chat);
+                // 只更新消息，保持其他字段不变
+                await ChatStorage.saveChat({
+                    ...chat,
+                    messages: [...currentMessages],
+                    title: currentMessages.length > 0 && currentMessages[0].role === 'user' 
+                        ? (currentMessages[0].originalContent || currentMessages[0].content).substring(0, 50) + '...'
+                        : chat.title
+                });
             }
             
             return;
@@ -1506,10 +1547,16 @@ SELECT * FROM users;
             assistantMessage.content = `生成的 SQL：\n\`\`\`sql\n${sql}\n\`\`\`\n\n${errorMessage}`;
             
             // 保存对话
-            const chat = ChatStorage.getChat(chatIdAtStart);
+            const chat = await ChatStorage.getChat(chatIdAtStart);
             if (chat) {
-                chat.messages = [...currentMessages];
-                ChatStorage.saveChat(chat);
+                // 只更新消息，保持其他字段不变
+                await ChatStorage.saveChat({
+                    ...chat,
+                    messages: [...currentMessages],
+                    title: currentMessages.length > 0 && currentMessages[0].role === 'user' 
+                        ? (currentMessages[0].originalContent || currentMessages[0].content).substring(0, 50) + '...'
+                        : chat.title
+                });
             }
             
             return;
@@ -1799,10 +1846,10 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         assistantMessage.content = `### SQL 查询分析\n\n**生成的查询：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**查询结果：** ${rowCount} 条记录\n\n**分析结果：**\n\n${analysisContent}`;
         
         // 保存对话
-        const chat = ChatStorage.getChat(chatIdAtStart);
+        const chat = await ChatStorage.getChat(chatIdAtStart);
         if (chat) {
             chat.messages = [...currentMessages];
-            ChatStorage.saveChat(chat);
+            await ChatStorage.saveChat(chat);
         }
         
     } catch (error) {
@@ -1835,10 +1882,10 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         assistantMessage.content = `处理失败: ${error.message}`;
         
         // 保存对话
-        const chat = ChatStorage.getChat(chatIdAtStart);
+        const chat = await ChatStorage.getChat(chatIdAtStart);
         if (chat) {
             chat.messages = [...currentMessages];
-            ChatStorage.saveChat(chat);
+            await ChatStorage.saveChat(chat);
         }
     }
 }
@@ -1853,4 +1900,6 @@ function copyToClipboard(text) {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => init());
+document.addEventListener('DOMContentLoaded', async () => {
+    await init();
+});

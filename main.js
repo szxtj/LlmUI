@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 const DatabaseHandler = require('./database-handler');
 const geminiHandler = require('./gemini-handler');
+const storageHandler = require('./storage-handler');
 
 let mainWindow;
 
@@ -149,6 +150,39 @@ ipcMain.handle('gemini-check', async () => {
 ipcMain.handle('gemini-update-key', async (event, apiKey) => {
   geminiHandler.updateApiKey(apiKey);
   return geminiHandler.isInitialized();
+});
+
+// 存储相关 IPC 处理
+ipcMain.handle('storage-get-all-chats', async () => {
+  return storageHandler.getAllChats();
+});
+
+ipcMain.handle('storage-get-chat', async (event, chatId) => {
+  return storageHandler.getChat(chatId);
+});
+
+ipcMain.handle('storage-save-chat', async (event, chatData) => {
+  return storageHandler.saveChat(chatData);
+});
+
+ipcMain.handle('storage-delete-chat', async (event, chatId) => {
+  return storageHandler.deleteChat(chatId);
+});
+
+ipcMain.handle('storage-clear-all-chats', async () => {
+  return storageHandler.clearAllChats();
+});
+
+ipcMain.handle('storage-load-settings', async () => {
+  return storageHandler.loadSettings();
+});
+
+ipcMain.handle('storage-save-settings', async (event, settings) => {
+  return storageHandler.saveSettings(settings);
+});
+
+ipcMain.handle('storage-migrate', async (event, type, data) => {
+  return storageHandler.migrateFromLocalStorage(type, data);
 });
 
 app.whenReady().then(createWindow);

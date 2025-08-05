@@ -1,66 +1,80 @@
+// 客户端存储接口 - 通过 IPC 与主进程通信
 const ChatStorage = {
-    STORAGE_KEY: 'llm_chat_history',
+    STORAGE_KEY: 'llm_chat_history', // 保留以兼容
     
-    getAllChats() {
+    async migrateOldData() {
         try {
-            const data = localStorage.getItem(this.STORAGE_KEY);
-            return data ? JSON.parse(data) : [];
+            // 迁移聊天记录
+            const oldChats = localStorage.getItem('llm_chat_history');
+            if (oldChats) {
+                const chats = JSON.parse(oldChats);
+                const success = await window.electronAPI.migrateStorage('chats', chats);
+                if (success) {
+                    localStorage.removeItem('llm_chat_history');
+                    console.log('Migrated chat history from localStorage');
+                }
+            }
+            
+            // 迁移设置
+            const oldSettings = localStorage.getItem('appSettings');
+            if (oldSettings) {
+                const settings = JSON.parse(oldSettings);
+                const success = await window.electronAPI.migrateStorage('settings', settings);
+                if (success) {
+                    localStorage.removeItem('appSettings');
+                    console.log('Migrated settings from localStorage');
+                }
+            }
+        } catch (error) {
+            console.error('Error migrating old data:', error);
+        }
+    },
+    
+    async getAllChats() {
+        try {
+            if (!window.electronAPI) {
+                console.error('window.electronAPI is not available');
+                return [];
+            }
+            const chats = await window.electronAPI.getAllChats();
+            return chats || [];
         } catch (error) {
             console.error('Error loading chats:', error);
             return [];
         }
     },
     
-    getChat(chatId) {
-        const chats = this.getAllChats();
-        return chats.find(chat => chat.id === chatId);
+    async getChat(chatId) {
+        try {
+            const chat = await window.electronAPI.getChat(chatId);
+            return chat;
+        } catch (error) {
+            console.error('Error loading chat:', error);
+            return null;
+        }
     },
     
-    saveChat(chatData) {
+    async saveChat(chatData) {
         try {
-            const chats = this.getAllChats();
-            const existingIndex = chats.findIndex(chat => chat.id === chatData.id);
-            
-            if (existingIndex >= 0) {
-                chats[existingIndex] = {
-                    ...chats[existingIndex],
-                    ...chatData,
-                    updatedAt: new Date().toISOString()
-                };
-            } else {
-                chats.unshift({
-                    ...chatData,
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString()
-                });
-            }
-            
-            chats.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-            
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(chats));
-            return true;
+            return await window.electronAPI.saveChat(chatData);
         } catch (error) {
             console.error('Error saving chat:', error);
             return false;
         }
     },
     
-    deleteChat(chatId) {
+    async deleteChat(chatId) {
         try {
-            const chats = this.getAllChats();
-            const filteredChats = chats.filter(chat => chat.id !== chatId);
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(filteredChats));
-            return true;
+            return await window.electronAPI.deleteChat(chatId);
         } catch (error) {
             console.error('Error deleting chat:', error);
             return false;
         }
     },
     
-    clearAllChats() {
+    async clearAllChats() {
         try {
-            localStorage.removeItem(this.STORAGE_KEY);
-            return true;
+            return await window.electronAPI.clearAllChats();
         } catch (error) {
             console.error('Error clearing chats:', error);
             return false;
@@ -91,33 +105,24 @@ const ChatStorage = {
     },
     
     exportAllChatsAsJSON() {
-        const chats = this.getAllChats();
-        return JSON.stringify(chats, null, 2);
+        // 这个方法现在需要异步
+        return this.getAllChats().then(chats => {
+            return JSON.stringify(chats, null, 2);
+        });
     },
     
-    importChatsFromJSON(jsonString) {
+    async importChatsFromJSON(jsonString) {
         try {
             const importedChats = JSON.parse(jsonString);
             if (!Array.isArray(importedChats)) {
                 throw new Error('Invalid format');
             }
             
-            const currentChats = this.getAllChats();
-            const mergedChats = [...currentChats];
+            // 逐个保存导入的聊天
+            for (const chat of importedChats) {
+                await this.saveChat(chat);
+            }
             
-            importedChats.forEach(importedChat => {
-                const existingIndex = mergedChats.findIndex(
-                    chat => chat.id === importedChat.id
-                );
-                
-                if (existingIndex >= 0) {
-                    mergedChats[existingIndex] = importedChat;
-                } else {
-                    mergedChats.push(importedChat);
-                }
-            });
-            
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(mergedChats));
             return true;
         } catch (error) {
             console.error('Error importing chats:', error);
@@ -125,3 +130,15 @@ const ChatStorage = {
         }
     }
 };
+
+// 初始化时尝试迁移旧数据
+if (typeof window !== 'undefined') {
+    // 将 ChatStorage 暴露到全局
+    window.ChatStorage = ChatStorage;
+    
+    window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            ChatStorage.migrateOldData();
+        }, 1000);
+    });
+}

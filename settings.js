@@ -31,50 +31,49 @@ class SettingsManager {
         this.init();
     }
 
-    init() {
+    async init() {
         // 加载保存的设置
-        this.loadSettings();
+        await this.loadSettings();
         // 迁移旧设置
-        this.migrateSettings();
+        await this.migrateSettings();
         // 应用设置
         this.applySettings();
         // 绑定事件
         this.bindEvents();
     }
 
-    // 从localStorage加载设置
-    loadSettings() {
-        const savedSettings = localStorage.getItem('appSettings');
-        if (savedSettings) {
-            try {
-                const loaded = JSON.parse(savedSettings);
+    // 从文件加载设置
+    async loadSettings() {
+        try {
+            const savedSettings = await window.electronAPI.loadSettings();
+            if (savedSettings) {
                 // 合并加载的设置，确保新增的字段有默认值
                 this.settings = {
                     ...this.settings,
-                    ...loaded,
+                    ...savedSettings,
                     // 确保models字段存在
                     models: {
                         ...this.settings.models,
-                        ...(loaded.models || {})
+                        ...(savedSettings.models || {})
                     }
                 };
-            } catch (e) {
-                console.error('Failed to load settings:', e);
             }
+        } catch (e) {
+            console.error('Failed to load settings:', e);
         }
     }
 
-    // 保存设置到localStorage
-    saveSettings() {
+    // 保存设置到文件
+    async saveSettings() {
         try {
-            localStorage.setItem('appSettings', JSON.stringify(this.settings));
+            await window.electronAPI.saveSettings(this.settings);
         } catch (e) {
             console.error('Failed to save settings:', e);
         }
     }
     
     // 迁移旧设置
-    migrateSettings() {
+    async migrateSettings() {
         // 如果没有本地配置，创建它
         if (!this.settings.models.local) {
             this.settings.models.local = {
@@ -89,7 +88,7 @@ class SettingsManager {
         }
         
         
-        this.saveSettings();
+        await this.saveSettings();
     }
 
     // 应用设置
