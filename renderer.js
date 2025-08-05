@@ -750,7 +750,8 @@ function renderChartFromContent(content, messageElement) {
                 
                 // 使用Chart.js渲染图表
                 const chartInstance = new Chart(canvas, {
-                    ...chart.config,
+                    type: chart.config.type, // 明确指定图表类型
+                    data: chart.config.data,
                     options: chartOptions
                 });
                 
@@ -1688,17 +1689,18 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
 注意：只在数据适合可视化时才生成图表配置`;
         
         // 显示分析状态
-        messageContent.innerHTML += `
-            <div class="result-analysis-status">
-                <div class="status-icon">
-                    <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        <path d="M12 2v4m0 12v4m10-10h-4M6 12H2"/>
-                    </svg>
-                </div>
-                <span>正在分析查询结果...</span>
+        const analysisStatusDiv = document.createElement('div');
+        analysisStatusDiv.className = 'result-analysis-status';
+        analysisStatusDiv.innerHTML = `
+            <div class="status-icon">
+                <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    <path d="M12 2v4m0 12v4m10-10h-4M6 12H2"/>
+                </svg>
             </div>
+            <span>正在分析查询结果...</span>
         `;
+        messageContent.appendChild(analysisStatusDiv);
         
         // 发送分析请求
         let analysisReader;
@@ -1779,11 +1781,8 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
             analysisReader = analysisResponse.body.getReader();
         }
         
-        // 清除分析状态，显示最终结果
-        const analysisStatus = messageContent.querySelector('.result-analysis-status');
-        if (analysisStatus) {
-            analysisStatus.remove();
-        }
+        // 延迟一点时间确保加载动画可见
+        await new Promise(resolve => setTimeout(resolve, 100));
         
         // 添加最终回答容器
         const finalAnswerDiv = document.createElement('div');
@@ -1828,6 +1827,12 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                                 hasThinkTag = true;
                                 isInThinking = true;
                                 thinkingStartTime = Date.now();
+                                
+                                // 清除分析状态
+                                const analysisStatus = messageContent.querySelector('.result-analysis-status');
+                                if (analysisStatus) {
+                                    analysisStatus.remove();
+                                }
                                 
                                 // 清空最终回答容器，准备显示思考内容
                                 answerContent.innerHTML = '';
@@ -1909,6 +1914,13 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                             
                             // 如果没有思考标签，直接显示内容
                             if (!hasThinkTag) {
+                                // 首次收到内容时清除分析状态
+                                if (analysisContent.trim() && messageContent.querySelector('.result-analysis-status')) {
+                                    const analysisStatus = messageContent.querySelector('.result-analysis-status');
+                                    if (analysisStatus) {
+                                        analysisStatus.remove();
+                                    }
+                                }
                                 const chartProcessedContent = renderChartFromContent(analysisContent, answerContent);
                                 answerContent.innerHTML = marked.parse(chartProcessedContent);
                             }
