@@ -1003,6 +1003,21 @@ async function sendMessage() {
         { apiUrl: API_URL, model: 'local-model' };
 
     try {
+        // 构建要发送的消息
+        let messagesToSend;
+        
+        // 如果连接了数据库（全量模式），只发送当前带数据库信息的消息
+        if (window.dbManager && window.dbManager.isConnected && !isSmartMode) {
+            // 全量模式：每次独立查询，只发送当前消息
+            const currentUserMessage = currentMessages[currentMessages.length - 2]; // 倒数第二个是用户消息
+            messagesToSend = [
+                { role: 'user', content: currentUserMessage.content }
+            ];
+        } else {
+            // 普通对话模式：包含历史记录
+            messagesToSend = currentMessages.slice(0, -1);
+        }
+        
         const response = await fetch(modelConfig.apiUrl, {
             method: 'POST',
             headers: {
@@ -1010,10 +1025,10 @@ async function sendMessage() {
             },
             body: JSON.stringify({
                 model: modelConfig.model,
-                messages: currentMessages.slice(0, -1),
+                messages: messagesToSend,
                 stream: true,
                 temperature: 0.7,
-                max_tokens: 8000
+                max_tokens: 6000
             }),
             signal: currentAbortController.signal
         });
@@ -1337,7 +1352,7 @@ SELECT * FROM users;
                 ],
                 stream: false,
                 temperature: 0.3, // 降低温度以获得更精确的 SQL
-                max_tokens: 2000
+                max_tokens: 6000
             }),
             signal: currentAbortController.signal
         });
@@ -1556,7 +1571,7 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                 ],
                 stream: true,
                 temperature: 0.7,
-                max_tokens: 4000
+                max_tokens: 6000
             }),
             signal: currentAbortController.signal
         });
