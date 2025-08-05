@@ -1,15 +1,26 @@
 const fs = require('fs');
 const path = require('path');
+const { app } = require('electron');
 
 class StorageHandler {
     constructor() {
-        // 数据存储在项目目录下的 storage 文件夹
-        this.storagePath = path.join(__dirname, 'storage');
+        // 判断是否为打包后的应用
+        if (app.isPackaged) {
+            // 打包后：使用 Electron 的用户数据目录
+            // Windows: C:\Users\{username}\AppData\Roaming\{appname}
+            // 这样既保证了权限，又保证了每个应用的数据隔离
+            this.storagePath = path.join(app.getPath('userData'), 'storage');
+        } else {
+            // 开发模式：使用项目目录下的 storage 文件夹
+            this.storagePath = path.join(__dirname, 'storage');
+        }
         
         // 确保 storage 目录存在
         if (!fs.existsSync(this.storagePath)) {
             fs.mkdirSync(this.storagePath, { recursive: true });
         }
+        
+        console.log('Storage path:', this.storagePath);
     }
 
     // 聊天记录文件路径
