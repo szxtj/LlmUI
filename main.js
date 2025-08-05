@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 const DatabaseHandler = require('./database-handler');
+const geminiHandler = require('./gemini-handler');
 
 let mainWindow;
 
@@ -106,6 +107,43 @@ ipcMain.handle('db-get-schema-only', async () => {
 
 ipcMain.handle('db-get-sample-data', async (event, limit) => {
   return await dbHandler.getSampleData(limit);
+});
+
+// Gemini API 相关处理
+ipcMain.handle('gemini-chat', async (event, messages, options) => {
+  try {
+    if (!geminiHandler.isInitialized()) {
+      throw new Error('Gemini API not initialized. Please check GEMINI_API_KEY environment variable.');
+    }
+    return await geminiHandler.chat(messages, options);
+  } catch (error) {
+    console.error('Gemini chat error:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('gemini-chat-stream', async (event, messages, options) => {
+  try {
+    if (!geminiHandler.isInitialized()) {
+      throw new Error('Gemini API not initialized. Please check GEMINI_API_KEY environment variable.');
+    }
+    
+    const stream = await geminiHandler.chatStream(messages, options);
+    const chunks = [];
+    
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+    
+    return chunks;
+  } catch (error) {
+    console.error('Gemini chat stream error:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('gemini-check', async () => {
+  return geminiHandler.isInitialized();
 });
 
 app.whenReady().then(createWindow);

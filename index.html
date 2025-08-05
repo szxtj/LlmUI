@@ -82,17 +82,60 @@
                     
                     <div class="settings-item">
                         <div class="settings-label">
-                            <h4>模型配置</h4>
-                            <p>根据查询模式自动使用不同的模型</p>
+                            <h4>模型提供商</h4>
+                            <p>选择使用本地 LLM 或 Google Gemini</p>
                         </div>
-                        <div class="model-info">
-                            <div class="model-config">
-                                <span class="model-mode">全量数据模式</span>
-                                <span class="model-name">通用LLM模型</span>
+                        <div class="query-mode-selector">
+                            <label class="mode-option">
+                                <input type="radio" name="modelProvider" value="local" checked>
+                                <span class="mode-label">本地LLM</span>
+                            </label>
+                            <label class="mode-option">
+                                <input type="radio" name="modelProvider" value="gemini">
+                                <span class="mode-label">Gemini</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-divider"></div>
+                    
+                    <!-- Gemini 配置 -->
+                    <div class="settings-item gemini-settings" style="display: none;">
+                        <div class="settings-label">
+                            <h4>Gemini 配置</h4>
+                            <p>配置 Gemini API 参数</p>
+                        </div>
+                        <div class="gemini-config">
+                            <div class="config-group">
+                                <label>模型</label>
+                                <div class="model-info" style="margin-top: 8px;">
+                                    <div class="model-config" style="border: none; padding: 0;">
+                                        <span class="model-name">Gemini 2.5 Flash</span>
+                                    </div>
+                                </div>
+                                <select id="geminiModel" style="display: none;">
+                                    <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+                                </select>
                             </div>
-                            <div class="model-config">
-                                <span class="model-mode">智能查询模式</span>
-                                <span class="model-name">SQLCoder专用模型</span>
+                            <div class="api-key-status">
+                                <span id="geminiStatus">检查 API Key...</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 本地 LLM 配置 -->
+                    <div class="settings-item local-settings">
+                        <div class="settings-label">
+                            <h4>本地模型配置</h4>
+                            <p>配置本地 LLM API 服务器地址</p>
+                        </div>
+                        <div class="local-config">
+                            <div class="config-group">
+                                <label>API 地址</label>
+                                <input type="text" id="localApiUrl" class="config-input" placeholder="http://127.0.0.1:5000/v1/chat/completions">
+                            </div>
+                            <div class="api-key-status">
+                                <span id="localStatus">未连接</span>
                             </div>
                         </div>
                     </div>

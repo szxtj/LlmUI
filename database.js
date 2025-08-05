@@ -631,7 +631,18 @@ class DatabaseManager {
             prompt += `\n`;
         });
 
-        prompt += `请直接分析以上数据回答问题，无需编写SQL。\n\n`;
+        prompt += `请直接分析以上数据回答问题，无需编写SQL。\n`;
+        prompt += `如果数据适合以图表形式展示（如统计、分布、趋势等），请生成相应的图表代码。\n`;
+        prompt += `支持的图表类型：柱状图(bar)、折线图(line)、饼图(pie)、散点图(scatter)、雷达图(radar)、热力图(heatmap)\n`;
+        prompt += `生成图表时使用以下格式：\n`;
+        prompt += `\`\`\`chart\n`;
+        prompt += `{\n`;
+        prompt += `  "type": "图表类型",\n`;
+        prompt += `  "title": "图表标题",\n`;
+        prompt += `  "data": { ... },  // Chart.js 格式的数据\n`;
+        prompt += `  "options": { ... }  // Chart.js 的配置选项(可选)\n`;
+        prompt += `}\n`;
+        prompt += `\`\`\`\n\n`;
         
         return prompt;
     }

@@ -25,7 +25,8 @@
   "dependencies": {
     "highlight.js": "^11.9.0",
     "marked": "^11.1.0",
-    "mysql2": "^3.6.5"
+    "mysql2": "^3.6.5",
+    "openai": "^5.11.0"
   },
   "build": {
     "appId": "com.llmchat.app",

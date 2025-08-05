@@ -1018,28 +1018,56 @@ async function sendMessage() {
             messagesToSend = currentMessages.slice(0, -1);
         }
         
-        const response = await fetch(modelConfig.apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                model: modelConfig.model,
-                messages: messagesToSend,
-                stream: true,
-                temperature: 0.7,
-                max_tokens: 6000
-            }),
-            signal: currentAbortController.signal
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
+        let reader;
+        let decoder = new TextDecoder();
         let buffer = '';
+        
+        // 检查是否使用 Gemini
+        if (modelConfig.provider === 'gemini') {
+            // 使用 Gemini API
+            const geminiOptions = {
+                model: modelConfig.model,
+                temperature: 0.7,
+                max_tokens: 6000,
+                stream: true,
+            };
+            
+            const chunks = await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
+            
+            // 创建一个模拟的 reader 来处理 Gemini 的响应
+            let chunkIndex = 0;
+            reader = {
+                read: async () => {
+                    if (chunkIndex < chunks.length) {
+                        const chunk = chunks[chunkIndex++];
+                        return { done: false, value: new TextEncoder().encode(chunk) };
+                    }
+                    return { done: true };
+                }
+            };
+        } else {
+            // 使用本地 LLM API
+            const response = await fetch(modelConfig.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: messagesToSend,
+                    stream: true,
+                    temperature: 0.7,
+                    max_tokens: 6000
+                }),
+                signal: currentAbortController.signal
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            reader = response.body.getReader();
+        }
 
         // console.log('=== 开始接收模型响应 ===');
         // console.log(`用户消息: ${message}`);
@@ -1332,37 +1360,52 @@ SELECT * FROM users;
             window.settingsManager.getCurrentModelConfig() : 
             { apiUrl: API_URL, model: 'local-model' };
         
-        // 发送请求生成 SQL
-        const sqlResponse = await fetch(modelConfig.apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
+        // 生成 SQL
+        let sqlContent;
+        const sqlMessages = [
+            { 
+                role: 'system', 
+                content: '你是一个专业的数据库查询助手，精通MySQL语法。请根据用户的需求生成准确的SQL查询语句。'
             },
-            body: JSON.stringify({
+            { 
+                role: 'user', 
+                content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getSchemaPrompt() : '')
+            }
+        ];
+        
+        if (modelConfig.provider === 'gemini') {
+            // 使用 Gemini API
+            const geminiOptions = {
                 model: modelConfig.model,
-                messages: [
-                    { 
-                        role: 'system', 
-                        content: '你是一个专业的数据库查询助手，精通MySQL语法。请根据用户的需求生成准确的SQL查询语句。'
-                    },
-                    { 
-                        role: 'user', 
-                        content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getSchemaPrompt() : '')
-                    }
-                ],
-                stream: false,
                 temperature: 0.3, // 降低温度以获得更精确的 SQL
-                max_tokens: 6000
-            }),
-            signal: currentAbortController.signal
-        });
-        
-        if (!sqlResponse.ok) {
-            throw new Error(`HTTP error! status: ${sqlResponse.status}`);
+                max_tokens: 6000,
+            };
+            
+            sqlContent = await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
+        } else {
+            // 使用本地 LLM API
+            const sqlResponse = await fetch(modelConfig.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: sqlMessages,
+                    stream: false,
+                    temperature: 0.3,
+                    max_tokens: 6000
+                }),
+                signal: currentAbortController.signal
+            });
+            
+            if (!sqlResponse.ok) {
+                throw new Error(`HTTP error! status: ${sqlResponse.status}`);
+            }
+            
+            const sqlResult = await sqlResponse.json();
+            sqlContent = sqlResult.choices[0].message.content;
         }
-        
-        const sqlResult = await sqlResponse.json();
-        const sqlContent = sqlResult.choices[0].message.content;
         
         // console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
         
@@ -1558,26 +1601,56 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         `;
         
         // 发送分析请求
-        const analysisResponse = await fetch(modelConfig.apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                model: modelConfig.model,
-                messages: [
-                    { role: 'system', content: '你是一个数据分析助手，请根据 SQL 查询结果为用户提供清晰、准确的答案。' },
-                    { role: 'user', content: analysisPrompt }
-                ],
-                stream: true,
-                temperature: 0.7,
-                max_tokens: 6000
-            }),
-            signal: currentAbortController.signal
-        });
+        let analysisReader;
+        const analysisMessages = [
+            { role: 'system', content: '你是一个数据分析助手，请根据 SQL 查询结果为用户提供清晰、准确的答案。' },
+            { role: 'user', content: analysisPrompt }
+        ];
         
-        if (!analysisResponse.ok) {
-            throw new Error(`HTTP error! status: ${analysisResponse.status}`);
+        if (modelConfig.provider === 'gemini') {
+            // 使用 Gemini API
+            const geminiOptions = {
+                model: modelConfig.model,
+                temperature: 0.7,
+                max_tokens: 6000,
+                stream: true,
+            };
+            
+            const chunks = await window.electronAPI.geminiChatStream(analysisMessages, geminiOptions);
+            
+            // 创建模拟的 reader
+            let chunkIndex = 0;
+            analysisReader = {
+                read: async () => {
+                    if (chunkIndex < chunks.length) {
+                        const chunk = chunks[chunkIndex++];
+                        return { done: false, value: new TextEncoder().encode(chunk) };
+                    }
+                    return { done: true };
+                }
+            };
+        } else {
+            // 使用本地 LLM API
+            const analysisResponse = await fetch(modelConfig.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: analysisMessages,
+                    stream: true,
+                    temperature: 0.7,
+                    max_tokens: 6000
+                }),
+                signal: currentAbortController.signal
+            });
+            
+            if (!analysisResponse.ok) {
+                throw new Error(`HTTP error! status: ${analysisResponse.status}`);
+            }
+            
+            analysisReader = analysisResponse.body.getReader();
         }
         
         // 清除分析状态，显示最终结果
@@ -1595,7 +1668,6 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         const answerContent = finalAnswerDiv.querySelector('.answer-content');
         
         // 处理流式响应
-        const reader = analysisResponse.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
         let analysisContent = '';
@@ -1607,7 +1679,7 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         let isInThinking = false;
         
         while (true) {
-            const { done, value } = await reader.read();
+            const { done, value } = await analysisReader.read();
             if (done) break;
             
             buffer += decoder.decode(value, { stream: true });
