@@ -1,7 +1,7 @@
 {
   "darkMode": true,
   "queryMode": "smart",
-  "modelProvider": "gemini",
+  "modelProvider": "glm",
   "models": {
     "local": {
       "apiUrl": "http://127.0.0.1:5000/v1/chat/completions"
@@ -17,6 +17,10 @@
     "gemini": {
       "model": "gemini-2.5-flash",
       "apiKey": "AIzaSyDCIJujjm2Q1fAWyJK7vXbbXWc3wKJXkG8"
+    },
+    "glm": {
+      "model": "glm-4.5-flash",
+      "apiKey": "e2160e5c5b4e49bbad2d40e77377f284.Jw5fUNuCLsZixcGD"
     }
   }
 }

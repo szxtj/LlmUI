@@ -1,711 +1,122 @@
 [
   {
-    "databaseInfo": {
-      "connectionInfo": {
-        "host": "localhost",
-        "port": 3306,
-        "user": "root",
-        "password": "root",
-        "database": "librarydb"
+    "id": "1754387483888",
+    "title": "你是谁？...",
+    "messages": [
+      {
+        "role": "user",
+        "content": "你是谁？",
+        "originalContent": "你是谁？",
+        "databaseInfo": null
       },
-      "schemaInfo": {
-        "database": "librarydb",
-        "tables": [
-          {
-            "name": "book_availability",
-            "comment": "VIEW",
-            "engine": null,
-            "estimatedRows": 0,
-            "columns": [
-              {
-                "name": "book_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": false,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "title",
-                "type": "varchar(255)",
-                "dataType": "varchar",
-                "maxLength": 255,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "author",
-                "type": "varchar(100)",
-                "dataType": "varchar",
-                "maxLength": 100,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "total_copies",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "available_copies",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "borrowed_count",
-                "type": "bigint(12)",
-                "dataType": "bigint",
-                "maxLength": null,
-                "numericPrecision": 19,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [],
-            "foreignKeys": []
-          },
-          {
-            "name": "books",
-            "comment": "'librarydb.book_availability' is not BASE TABLE",
-            "engine": "InnoDB",
-            "estimatedRows": 4,
-            "columns": [
-              {
-                "name": "book_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "PRI",
-                "nullable": false,
-                "default": null,
-                "extra": "auto_increment",
-                "comment": ""
-              },
-              {
-                "name": "title",
-                "type": "varchar(255)",
-                "dataType": "varchar",
-                "maxLength": 255,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "author",
-                "type": "varchar(100)",
-                "dataType": "varchar",
-                "maxLength": 100,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "total_copies",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "available_copies",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [
-              {
-                "name": "PRIMARY",
-                "unique": true,
-                "columns": "book_id"
-              }
-            ],
-            "foreignKeys": []
-          },
-          {
-            "name": "borrow_records",
-            "comment": "'librarydb.book_availability' is not BASE TABLE",
-            "engine": "InnoDB",
-            "estimatedRows": 10,
-            "columns": [
-              {
-                "name": "record_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "PRI",
-                "nullable": false,
-                "default": null,
-                "extra": "auto_increment",
-                "comment": ""
-              },
-              {
-                "name": "user_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "MUL",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "book_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "MUL",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "is_returned",
-                "type": "tinyint(1)",
-                "dataType": "tinyint",
-                "maxLength": null,
-                "numericPrecision": 3,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [
-              {
-                "name": "book_id",
-                "unique": false,
-                "columns": "book_id"
-              },
-              {
-                "name": "PRIMARY",
-                "unique": true,
-                "columns": "record_id"
-              },
-              {
-                "name": "user_id",
-                "unique": false,
-                "columns": "user_id"
-              }
-            ],
-            "foreignKeys": [
-              {
-                "name": "borrow_records_ibfk_2",
-                "column": "book_id",
-                "referencedTable": "books",
-                "referencedColumn": "book_id"
-              },
-              {
-                "name": "borrow_records_ibfk_1",
-                "column": "user_id",
-                "referencedTable": "users",
-                "referencedColumn": "user_id"
-              }
-            ]
-          },
-          {
-            "name": "roles",
-            "comment": "'librarydb.book_availability' is not BASE TABLE",
-            "engine": "InnoDB",
-            "estimatedRows": 3,
-            "columns": [
-              {
-                "name": "role_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "PRI",
-                "nullable": false,
-                "default": null,
-                "extra": "auto_increment",
-                "comment": ""
-              },
-              {
-                "name": "role_name",
-                "type": "varchar(20)",
-                "dataType": "varchar",
-                "maxLength": 20,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "UNI",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "max_borrow",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": false,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [
-              {
-                "name": "PRIMARY",
-                "unique": true,
-                "columns": "role_id"
-              },
-              {
-                "name": "role_name",
-                "unique": true,
-                "columns": "role_name"
-              }
-            ],
-            "foreignKeys": []
-          },
-          {
-            "name": "user_borrow_info",
-            "comment": "VIEW",
-            "engine": null,
-            "estimatedRows": 0,
-            "columns": [
-              {
-                "name": "user_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "",
-                "nullable": false,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "username",
-                "type": "varchar(50)",
-                "dataType": "varchar",
-                "maxLength": 50,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "book_title",
-                "type": "varchar(255)",
-                "dataType": "varchar",
-                "maxLength": 255,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "is_returned",
-                "type": "tinyint(1)",
-                "dataType": "tinyint",
-                "maxLength": null,
-                "numericPrecision": 3,
-                "numericScale": 0,
-                "key": "",
-                "nullable": true,
-                "default": "0",
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [],
-            "foreignKeys": []
-          },
-          {
-            "name": "users",
-            "comment": "'librarydb.user_borrow_info' is not BASE TABLE",
-            "engine": "InnoDB",
-            "estimatedRows": 4,
-            "columns": [
-              {
-                "name": "user_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "PRI",
-                "nullable": false,
-                "default": null,
-                "extra": "auto_increment",
-                "comment": ""
-              },
-              {
-                "name": "username",
-                "type": "varchar(50)",
-                "dataType": "varchar",
-                "maxLength": 50,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "UNI",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "password",
-                "type": "varchar(255)",
-                "dataType": "varchar",
-                "maxLength": 255,
-                "numericPrecision": null,
-                "numericScale": null,
-                "key": "",
-                "nullable": false,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              },
-              {
-                "name": "role_id",
-                "type": "int(11)",
-                "dataType": "int",
-                "maxLength": null,
-                "numericPrecision": 10,
-                "numericScale": 0,
-                "key": "MUL",
-                "nullable": true,
-                "default": null,
-                "extra": "",
-                "comment": ""
-              }
-            ],
-            "indexes": [
-              {
-                "name": "PRIMARY",
-                "unique": true,
-                "columns": "user_id"
-              },
-              {
-                "name": "role_id",
-                "unique": false,
-                "columns": "role_id"
-              },
-              {
-                "name": "username",
-                "unique": true,
-                "columns": "username"
-              }
-            ],
-            "foreignKeys": [
-              {
-                "name": "users_ibfk_1",
-                "column": "role_id",
-                "referencedTable": "roles",
-                "referencedColumn": "role_id"
-              }
-            ]
-          }
-        ]
+      {
+        "role": "assistant",
+        "content": "我是由智谱AI训练的GLM大语言模型，旨在通过自然语言处理技术为用户提供信息和帮助。我能够回答问题、提供信息或进行对话交流，同时不断学习和改进自己的能力。\n\n我的设计目标是成为有用、安全且负责任的AI助手，不会存储您的个人数据。有什么我可以帮您解答或探讨的话题吗？"
+      }
+    ],
+    "createdAt": "2025-08-05T09:51:23.895Z",
+    "updatedAt": "2025-08-05T09:51:32.686Z"
+  },
+  {
+    "id": "1754386804364",
+    "title": "显示所有价格高于 1000 的产品名称和供应商名称。...",
+    "messages": [
+      {
+        "role": "user",
+        "content": "显示所有价格高于 1000 的产品名称和供应商名称。\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+        "originalContent": "显示所有价格高于 1000 的产品名称和供应商名称。",
+        "databaseInfo": {
+          "host": "localhost",
+          "database": "test_db",
+          "schemaPrompt": "\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+          "queryMode": "smart"
+        }
       },
-      "dataDump": null,
-      "sampleData": {
-        "database": "librarydb",
-        "tables": [
-          {
-            "name": "book_availability",
-            "sampleRows": [
-              {
-                "book_id": 1,
-                "title": "Java Programming",
-                "author": "John Doe",
-                "total_copies": 5,
-                "available_copies": 4,
-                "borrowed_count": 1
-              },
-              {
-                "book_id": 2,
-                "title": "Database Systems",
-                "author": "Jane Smith",
-                "total_copies": 4,
-                "available_copies": 0,
-                "borrowed_count": 4
-              },
-              {
-                "book_id": 3,
-                "title": "Introduction to Algorithms",
-                "author": "Thomas H. Cormen",
-                "total_copies": 3,
-                "available_copies": 1,
-                "borrowed_count": 2
-              },
-              {
-                "book_id": 4,
-                "title": "The Art of Computer Programming",
-                "author": "Donald Knuth",
-                "total_copies": 2,
-                "available_copies": 0,
-                "borrowed_count": 2
-              },
-              {
-                "book_id": 5,
-                "title": "数据库设计",
-                "author": "xxx",
-                "total_copies": 5,
-                "available_copies": 4,
-                "borrowed_count": 1
-              }
-            ],
-            "totalRows": 5,
-            "sampleSize": 5
-          },
-          {
-            "name": "books",
-            "sampleRows": [
-              {
-                "book_id": 1,
-                "title": "Java Programming",
-                "author": "John Doe",
-                "total_copies": 5,
-                "available_copies": 4
-              },
-              {
-                "book_id": 2,
-                "title": "Database Systems",
-                "author": "Jane Smith",
-                "total_copies": 4,
-                "available_copies": 0
-              },
-              {
-                "book_id": 3,
-                "title": "Introduction to Algorithms",
-                "author": "Thomas H. Cormen",
-                "total_copies": 3,
-                "available_copies": 1
-              },
-              {
-                "book_id": 4,
-                "title": "The Art of Computer Programming",
-                "author": "Donald Knuth",
-                "total_copies": 2,
-                "available_copies": 0
-              },
-              {
-                "book_id": 5,
-                "title": "数据库设计",
-                "author": "xxx",
-                "total_copies": 5,
-                "available_copies": 4
-              }
-            ],
-            "totalRows": 5,
-            "sampleSize": 5
-          },
-          {
-            "name": "borrow_records",
-            "sampleRows": [
-              {
-                "record_id": 3,
-                "user_id": 2,
-                "book_id": 3,
-                "is_returned": 0
-              },
-              {
-                "record_id": 4,
-                "user_id": 1,
-                "book_id": 4,
-                "is_returned": 1
-              },
-              {
-                "record_id": 7,
-                "user_id": 2,
-                "book_id": 2,
-                "is_returned": 1
-              },
-              {
-                "record_id": 8,
-                "user_id": 4,
-                "book_id": 1,
-                "is_returned": 0
-              },
-              {
-                "record_id": 11,
-                "user_id": 3,
-                "book_id": 1,
-                "is_returned": 1
-              }
-            ],
-            "totalRows": 14,
-            "sampleSize": 5
-          },
-          {
-            "name": "roles",
-            "sampleRows": [
-              {
-                "role_id": 1,
-                "role_name": "管理员",
-                "max_borrow": 10
-              },
-              {
-                "role_id": 2,
-                "role_name": "老师",
-                "max_borrow": 5
-              },
-              {
-                "role_id": 3,
-                "role_name": "学生",
-                "max_borrow": 3
-              }
-            ],
-            "totalRows": 3,
-            "sampleSize": 3
-          },
-          {
-            "name": "user_borrow_info",
-            "sampleRows": [
-              {
-                "user_id": 4,
-                "username": "studentB",
-                "book_title": "Java Programming",
-                "is_returned": 0
-              },
-              {
-                "user_id": 3,
-                "username": "studentA",
-                "book_title": "Java Programming",
-                "is_returned": 1
-              },
-              {
-                "user_id": 2,
-                "username": "teacherOne",
-                "book_title": "Database Systems",
-                "is_returned": 1
-              },
-              {
-                "user_id": 2,
-                "username": "teacherOne",
-                "book_title": "Database Systems",
-                "is_returned": 0
-              },
-              {
-                "user_id": 3,
-                "username": "studentA",
-                "book_title": "Database Systems",
-                "is_returned": 0
-              }
-            ],
-            "totalRows": 14,
-            "sampleSize": 5
-          },
-          {
-            "name": "users",
-            "sampleRows": [
-              {
-                "user_id": 1,
-                "username": "adminUser",
-                "password": "123456",
-                "role_id": 1
-              },
-              {
-                "user_id": 2,
-                "username": "teacherOne",
-                "password": "123456",
-                "role_id": 2
-              },
-              {
-                "user_id": 3,
-                "username": "studentA",
-                "password": "123456",
-                "role_id": 3
-              },
-              {
-                "user_id": 4,
-                "username": "studentB",
-                "password": "123456",
-                "role_id": 3
-              }
-            ],
-            "totalRows": 4,
-            "sampleSize": 4
-          }
-        ]
+      {
+        "role": "assistant",
+        "content": "生成的 SQL：\n```sql\nSELECT p.ProductName, s.SupplierName\nFROM `products` p\nJOIN `suppliers` s ON p.SupplierID = s.SupplierID\nWHERE p.UnitPrice > 1000;\n```\n\nSQL 查询执行失败：\n\n```\nCan't add new command when connection is in closed state\n```\n\n请检查查询语句是否正确。"
       },
-      "isSmartMode": true
-    },
+      {
+        "role": "user",
+        "content": "重新生成\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+        "originalContent": "重新生成",
+        "databaseInfo": {
+          "host": "localhost",
+          "database": "test_db",
+          "schemaPrompt": "\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+          "queryMode": "smart"
+        }
+      },
+      {
+        "role": "assistant",
+        "content": "您好，我需要您提供具体的查询需求才能生成相应的SQL语句。请告诉我您想要查询什么信息，例如：\n\n- 查找特定客户的所有订单\n- 查找特定产品的销售情况\n- 查找特定供应商提供的产品\n- 查找特定日期范围内的订单\n- 按销售额排序的客户列表\n- 等等\n\n请提供您的具体查询需求，我将根据提供的表结构生成相应的SQL查询语句。"
+      },
+      {
+        "role": "user",
+        "content": "显示所有价格高于 1000 的产品名称和供应商名称。\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+        "originalContent": "显示所有价格高于 1000 的产品名称和供应商名称。",
+        "databaseInfo": {
+          "host": "localhost",
+          "database": "test_db",
+          "schemaPrompt": "\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+          "queryMode": "smart"
+        }
+      },
+      {
+        "role": "assistant",
+        "content": "生成的 SQL：\n```sql\nSELECT p.ProductName, s.SupplierName\nFROM `products` p\nJOIN `suppliers` s ON p.SupplierID = s.SupplierID\nWHERE p.UnitPrice > 1000\n```\n\nSQL 查询执行失败：\n\n```\nCan't add new command when connection is in closed state\n```\n\n请检查查询语句是否正确。"
+      },
+      {
+        "role": "user",
+        "content": "列出所有来自中国的客户名称和联系方式。\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+        "originalContent": "列出所有来自中国的客户名称和联系方式。",
+        "databaseInfo": {
+          "host": "localhost",
+          "database": "test_db",
+          "schemaPrompt": "\n\n【MySQL数据库】test_db\n\n你是SQL专家，根据以下结构生成MySQL查询。\n\n## 表结构\n\n**customers**\n- CustomerID: int(11) [PK]\n- CustomerName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n**orderdetails**\n- OrderDetailID: int(11) [PK]\n- OrderID: int(11) [索引]\n- ProductID: int(11) [索引]\n- Quantity: int(11)\n- UnitPrice: decimal(10,2)\n外键: OrderID→orders.orderid, ProductID→products.productid\n\n**orders**\n- OrderID: int(11) [PK]\n- CustomerID: int(11) [索引]\n- OrderDate: date\n- ShipAddress: varchar(255)\n- ShipCity: varchar(100)\n- ShipCountry: varchar(100)\n- TotalAmount: decimal(10,2)\n外键: CustomerID→customers.customerid\n\n**products**\n- ProductID: int(11) [PK]\n- ProductName: varchar(100)\n- SupplierID: int(11) [索引]\n- UnitPrice: decimal(10,2)\n- UnitsInStock: int(11)\n外键: SupplierID→suppliers.supplierid\n\n**suppliers**\n- SupplierID: int(11) [PK]\n- SupplierName: varchar(100)\n- ContactName: varchar(100)\n- Address: varchar(255)\n- City: varchar(100)\n- Country: varchar(100)\n- Phone: varchar(20)\n\n## 数据样例\n\ncustomers: CustomerID=1, CustomerName=ABC Corp, ContactName=John Smith, Address=123 Main St... (共3行)\n\norderdetails: OrderDetailID=1, OrderID=1, ProductID=1, Quantity=2... (共7行)\n\norders: OrderID=1, CustomerID=1, OrderDate=Fri Sep 01 2023 00:00:00 GMT+0800 (中国标准时间), ShipAddress=123 Main St... (共4行)\n\nproducts: ProductID=1, ProductName=iPhone 14 Pro, SupplierID=1, UnitPrice=999.00... (共5行)\n\nsuppliers: SupplierID=1, SupplierName=Apple Inc., ContactName=Tim Cook, Address=Apple Park... (共3行)\n\n## SQL要求\n- 使用反引号`包围表名和字段名\n- 字符串用单引号，注意NULL处理\n- 大数据查询需加LIMIT\n- 优先用JOIN而非子查询\n\n",
+          "queryMode": "smart"
+        }
+      },
+      {
+        "role": "assistant",
+        "content": "生成的 SQL：\n```sql\nSELECT `CustomerName`, `ContactName` FROM `customers` WHERE `Country` = '中国';\n```\n\nSQL 查询执行失败：\n\n```\nCan't add new command when connection is in closed state\n```\n\n请检查查询语句是否正确。"
+      },
+      {
+        "role": "user",
+        "content": "Can't add new command when connection is in closed state\n这是什么意思",
+        "originalContent": "Can't add new command when connection is in closed state\n这是什么意思",
+        "databaseInfo": null
+      },
+      {
+        "role": "assistant",
+        "content": "这个错误信息 `\"Can't add new command when connection is in closed state\"` 表示：\n\n### 错误含义\n1. **数据库连接已关闭**：MySQL连接已经断开或处于非活动状态\n2. **尝试执行新命令失败**：当连接关闭后，尝试执行任何SQL命令都会失败\n\n### 常见原因\n1. **连接超时**：长时间无操作导致自动断开\n2. **网络问题**：网络中断导致连接丢失\n3. **显式关闭连接**：代码中调用了 `connection.close()` 或类似方法\n4. **连接池耗尽**：连接池中的所有连接都被占用且未正确释放\n5. **服务器端关闭连接**：MySQL服务器主动关闭了连接\n\n### 解决方案\n\n#### 1. 重新建立连接\n```python\n# Python示例\nimport mysql.connector\n\n# 关闭旧连接（如果存在）\nif 'connection' in locals() and connection.is_connected():\n    connection.close()\n\n# 建立新连接\nconnection = mysql.connector.connect(\n    host=\"localhost\",\n    user=\"your_username\",\n    password=\"your_password\",\n    database=\"test_db\"\n)\n```\n\n#### 2. 使用连接池（推荐）\n```python\nfrom mysql.connector import pooling\n\n# 创建连接池\nconnection_pool = pooling.MySQLConnectionPool(\n    pool_name=\"mypool\",\n    pool_size=5,\n    host=\"localhost\",\n    user=\"your_username\",\n    password=\"your_password\",\n    database=\"test_db\"\n)\n\n# 从连接池获取连接\nconnection = connection_pool.get_connection()\n```\n\n#### 3. 增加连接超时时间\n```sql\n-- 在MySQL配置中增加超时时间\nSET GLOBAL wait_timeout = 28800;  -- 8小时\nSET GLOBAL interactive_timeout = 28800;\n```\n\n#### 4. 应用代码中的最佳实践\n```python\n# 使用try-except处理连接问题\ntry:\n    cursor = connection.cursor()\n    cursor.execute(\"SELECT * FROM products\")\n    # 执行操作...\nexcept mysql.connector.Error as err:\n    if err.errno == mysql.connector.errorcode.CR_SERVER_LOST:\n        print(\"连接丢失，重新连接...\")\n        # 重新连接逻辑...\n    else:\n        raise\n```\n\n### 关于您的SQL查询\n虽然您遇到了连接问题，但之前生成的SQL语句本身是正确的：\n\n```sql\n-- 价格高于1000的产品和供应商\nSELECT p.ProductName, s.SupplierName\nFROM `products` p\nJOIN `suppliers` s ON p.SupplierID = s.SupplierID\nWHERE p.UnitPrice > 1000;\n\n-- 来自中国的客户\nSELECT `CustomerName`, `ContactName` \nFROM `customers` \nWHERE `Country` = '中国';\n```\n\n这些查询语法完全符合要求，问题出在执行环境而非SQL语句本身。解决连接问题后，这些查询应该能正常执行。"
+      }
+    ],
+    "createdAt": "2025-08-05T09:40:04.369Z",
+    "updatedAt": "2025-08-05T09:46:20.382Z"
+  },
+  {
+    "databaseInfo": null,
     "createdAt": "2025-08-05T06:22:14.399Z",
-    "updatedAt": "2025-08-05T06:36:21.240Z"
+    "updatedAt": "2025-08-05T09:45:56.111Z"
+  },
+  {
+    "id": "1754386768096",
+    "title": "你好...",
+    "messages": [
+      {
+        "role": "user",
+        "content": "你好",
+        "originalContent": "你好",
+        "databaseInfo": null
+      },
+      {
+        "role": "assistant",
+        "content": "你好呀！👋 很高兴见到你～  \n\n有什么我可以帮你的吗？无论是**问题咨询**、**闲聊聊天**，还是**技术支持**，随时告诉我哦！  \n\n你可以选择：  \n💡 **提问** → 直接告诉我你的问题  \n🗣️ **聊天** → 随便聊聊，我陪你~  \n🔧 **技术支持** → 需要编程、设计、写作等帮助？  \n\n期待和你开启一段有趣的探索之旅！ 🚀"
+      }
+    ],
+    "createdAt": "2025-08-05T09:39:28.104Z",
+    "updatedAt": "2025-08-05T09:39:39.603Z"
   },
   {
     "id": "1754371602117",

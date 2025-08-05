@@ -83,16 +83,20 @@
                     <div class="settings-item">
                         <div class="settings-label">
                             <h4>模型提供商</h4>
-                            <p>选择使用本地 LLM 或 Google Gemini</p>
+                            <p>选择使用本地 LLM、Google Gemini 或智谱 GLM</p>
                         </div>
                         <div class="query-mode-selector">
                             <label class="mode-option">
-                                <input type="radio" name="modelProvider" value="local" checked>
+                                <input type="radio" name="modelProvider" value="local">
                                 <span class="mode-label">本地LLM</span>
                             </label>
                             <label class="mode-option">
                                 <input type="radio" name="modelProvider" value="gemini">
                                 <span class="mode-label">Gemini</span>
+                            </label>
+                            <label class="mode-option">
+                                <input type="radio" name="modelProvider" value="glm" checked>
+                                <span class="mode-label">GLM</span>
                             </label>
                         </div>
                     </div>
@@ -123,6 +127,34 @@
                             </div>
                             <div class="api-key-status">
                                 <span id="geminiStatus">未配置</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- GLM 配置 -->
+                    <div class="settings-item glm-settings" style="display: none;">
+                        <div class="settings-label">
+                            <h4>GLM 配置</h4>
+                            <p>配置智谱 GLM API 参数</p>
+                        </div>
+                        <div class="glm-config">
+                            <div class="config-group">
+                                <label>API Key</label>
+                                <input type="password" id="glmApiKey" class="config-input" placeholder="输入 GLM API Key">
+                            </div>
+                            <div class="config-group">
+                                <label>模型</label>
+                                <div class="model-info" style="margin-top: 8px;">
+                                    <div class="model-config" style="border: none; padding: 0;">
+                                        <span class="model-name">GLM-4.5-Flash</span>
+                                    </div>
+                                </div>
+                                <select id="glmModel" style="display: none;">
+                                    <option value="glm-4.5-flash" selected>GLM-4.5-Flash</option>
+                                </select>
+                            </div>
+                            <div class="api-key-status">
+                                <span id="glmStatus">未配置</span>
                             </div>
                         </div>
                     </div>

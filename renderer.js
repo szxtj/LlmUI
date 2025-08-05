@@ -1073,6 +1073,32 @@ async function sendMessage() {
                     return { done: true };
                 }
             };
+        } else if (modelConfig.provider === 'glm') {
+            // 使用 GLM API
+            const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${modelConfig.apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: messagesToSend,
+                    stream: true,
+                    temperature: 0.7,
+                    max_tokens: 6000,
+                    thinking: {
+                        type: 'enabled'  // 启用思考模式
+                    }
+                }),
+                signal: currentAbortController.signal
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            reader = response.body.getReader();
         } else {
             // 使用本地 LLM API
             const response = await fetch(modelConfig.apiUrl, {
@@ -1417,6 +1443,33 @@ SELECT * FROM users;
             };
             
             sqlContent = await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
+        } else if (modelConfig.provider === 'glm') {
+            // 使用 GLM API
+            const sqlResponse = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${modelConfig.apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: sqlMessages,
+                    stream: false,
+                    temperature: 0.3,
+                    max_tokens: 6000,
+                    thinking: {
+                        type: 'disabled'  // SQL生成时关闭思考模式，确保只返回纯SQL
+                    }
+                }),
+                signal: currentAbortController.signal
+            });
+            
+            if (!sqlResponse.ok) {
+                throw new Error(`HTTP error! status: ${sqlResponse.status}`);
+            }
+            
+            const sqlResult = await sqlResponse.json();
+            sqlContent = sqlResult.choices[0].message.content;
         } else {
             // 使用本地 LLM API
             const sqlResponse = await fetch(modelConfig.apiUrl, {
@@ -1676,6 +1729,32 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                     return { done: true };
                 }
             };
+        } else if (modelConfig.provider === 'glm') {
+            // 使用 GLM API
+            const analysisResponse = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${modelConfig.apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: analysisMessages,
+                    stream: true,
+                    temperature: 0.7,
+                    max_tokens: 6000,
+                    thinking: {
+                        type: 'enabled'  // 数据分析时启用思考模式
+                    }
+                }),
+                signal: currentAbortController.signal
+            });
+            
+            if (!analysisResponse.ok) {
+                throw new Error(`HTTP error! status: ${analysisResponse.status}`);
+            }
+            
+            analysisReader = analysisResponse.body.getReader();
         } else {
             // 使用本地 LLM API
             const analysisResponse = await fetch(modelConfig.apiUrl, {

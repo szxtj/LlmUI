@@ -4,7 +4,7 @@ class SettingsManager {
         this.settings = {
             darkMode: true,  // 默认深色模式
             queryMode: 'smart',  // 默认智能查询模式
-            modelProvider: 'gemini',  // 默认使用 Gemini
+            modelProvider: 'glm',  // 默认使用 GLM
             // 模型配置
             models: {
                 // 本地 LLM 配置
@@ -25,6 +25,11 @@ class SettingsManager {
                 gemini: {
                     model: 'gemini-2.5-flash',  // 默认模型
                     apiKey: 'AIzaSyDCIJujjm2Q1fAWyJK7vXbbXWc3wKJXkG8'  // 默认测试API Key
+                },
+                // GLM 配置
+                glm: {
+                    model: 'glm-4.5-flash',  // 默认模型
+                    apiKey: 'e2160e5c5b4e49bbad2d40e77377f284.Jw5fUNuCLsZixcGD'  // 默认API Key
                 }
             }
         };
@@ -119,6 +124,16 @@ class SettingsManager {
             geminiApiKey.value = this.settings.models.gemini.apiKey || '';
         }
 
+        // 应用 GLM 配置
+        const glmModel = document.getElementById('glmModel');
+        if (glmModel) {
+            glmModel.value = this.settings.models.glm.model;
+        }
+        
+        const glmApiKey = document.getElementById('glmApiKey');
+        if (glmApiKey) {
+            glmApiKey.value = this.settings.models.glm.apiKey || '';
+        }
 
 
         // 应用本地 LLM 配置
@@ -149,14 +164,22 @@ class SettingsManager {
     // 更新提供商相关UI的可见性
     updateProviderVisibility() {
         const geminiSettings = document.querySelector('.gemini-settings');
+        const glmSettings = document.querySelector('.glm-settings');
         const localSettings = document.querySelector('.local-settings');
 
+        // 先隐藏所有设置
+        if (geminiSettings) geminiSettings.style.display = 'none';
+        if (glmSettings) glmSettings.style.display = 'none';
+        if (localSettings) localSettings.style.display = 'none';
+
+        // 根据选择显示对应设置
         if (this.settings.modelProvider === 'gemini') {
             if (geminiSettings) geminiSettings.style.display = 'block';
-            if (localSettings) localSettings.style.display = 'none';
             this.updateGeminiApiKey();
+        } else if (this.settings.modelProvider === 'glm') {
+            if (glmSettings) glmSettings.style.display = 'block';
+            this.updateGlmApiKey();
         } else {
-            if (geminiSettings) geminiSettings.style.display = 'none';
             if (localSettings) localSettings.style.display = 'block';
             this.checkLocalStatus();
         }
@@ -210,6 +233,88 @@ class SettingsManager {
             } else {
                 if (statusElement) {
                     statusElement.textContent = 'API Key 无效';
+                    statusElement.classList.add('error');
+                    statusElement.classList.remove('success');
+                }
+            }
+        } catch (error) {
+            if (statusElement) {
+                statusElement.textContent = '验证失败';
+                statusElement.classList.add('error');
+                statusElement.classList.remove('success');
+            }
+        }
+    }
+    
+    // 检查 GLM API 状态
+    async checkGlmStatus() {
+        const statusElement = document.getElementById('glmStatus');
+        if (!statusElement) return;
+
+        const apiKey = this.settings.models.glm.apiKey;
+        if (!apiKey) {
+            statusElement.textContent = '请输入 API Key';
+            statusElement.classList.add('error');
+            statusElement.classList.remove('success');
+            return;
+        }
+
+        statusElement.textContent = 'API Key 已配置 ✓';
+        statusElement.classList.add('success');
+        statusElement.classList.remove('error');
+    }
+    
+    // 更新 GLM API Key
+    async updateGlmApiKey() {
+        const apiKey = this.settings.models.glm.apiKey;
+        const statusElement = document.getElementById('glmStatus');
+        
+        if (!apiKey) {
+            if (statusElement) {
+                statusElement.textContent = '请输入 API Key';
+                statusElement.classList.add('error');
+                statusElement.classList.remove('success');
+            }
+            return;
+        }
+        
+        if (statusElement) {
+            statusElement.textContent = '正在验证 API Key...';
+            statusElement.classList.remove('success', 'error');
+        }
+        
+        try {
+            // 验证 API Key
+            const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: 'glm-4.5-flash',
+                    messages: [{ role: 'user', content: 'test' }],
+                    max_tokens: 1
+                })
+            });
+            
+            if (response.ok || response.status === 401) {
+                if (response.ok) {
+                    if (statusElement) {
+                        statusElement.textContent = 'API Key 已配置 ✓';
+                        statusElement.classList.add('success');
+                        statusElement.classList.remove('error');
+                    }
+                } else {
+                    if (statusElement) {
+                        statusElement.textContent = 'API Key 无效';
+                        statusElement.classList.add('error');
+                        statusElement.classList.remove('success');
+                    }
+                }
+            } else {
+                if (statusElement) {
+                    statusElement.textContent = '验证失败';
                     statusElement.classList.add('error');
                     statusElement.classList.remove('success');
                 }
@@ -372,6 +477,15 @@ class SettingsManager {
             });
         }
 
+        // GLM API Key 配置
+        const glmApiKey = document.getElementById('glmApiKey');
+        if (glmApiKey) {
+            glmApiKey.addEventListener('input', (e) => {
+                this.settings.models.glm.apiKey = e.target.value;
+                this.saveSettings();
+                this.updateGlmApiKey();
+            });
+        }
 
         // ESC键关闭设置
         document.addEventListener('keydown', (e) => {
@@ -450,6 +564,13 @@ class SettingsManager {
                 ...this.settings.models.gemini
             };
             
+            
+            return config;
+        } else if (this.settings.modelProvider === 'glm') {
+            const config = {
+                provider: 'glm',
+                ...this.settings.models.glm
+            };
             
             return config;
         } else {
