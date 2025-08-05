@@ -580,6 +580,49 @@ function escapeHtml(text) {
 }
 
 
+// 存储所有图表实例，用于主题切换时更新
+const chartInstances = [];
+
+// 更新所有图表的主题
+function updateChartsTheme() {
+    const isDarkMode = !document.body.classList.contains('light-mode');
+    const textColor = isDarkMode ? '#ffffff' : '#333333';
+    const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+    
+    chartInstances.forEach(({ chart, originalConfig }) => {
+        // 更新图表配置
+        chart.options.plugins.legend.labels.color = textColor;
+        if (chart.options.plugins.title) {
+            chart.options.plugins.title.color = textColor;
+        }
+        
+        chart.options.scales.x.ticks.color = textColor;
+        chart.options.scales.x.grid.color = gridColor;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.grid.color = gridColor;
+        
+        // 重新渲染图表
+        chart.update();
+    });
+}
+
+// 监听主题切换
+document.addEventListener('DOMContentLoaded', () => {
+    // 监听body的class变化
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+                updateChartsTheme();
+            }
+        });
+    });
+    
+    observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class']
+    });
+});
+
 // 解析并渲染图表
 function renderChartFromContent(content, messageElement) {
     // 查找 chart 代码块
@@ -678,9 +721,16 @@ function renderChartFromContent(content, messageElement) {
                 };
                 
                 // 使用Chart.js渲染图表
-                new Chart(canvas, {
+                const chartInstance = new Chart(canvas, {
                     ...chart.config,
                     options: chartOptions
+                });
+                
+                // 保存图表实例和配置
+                chartInstances.push({
+                    chart: chartInstance,
+                    canvas: canvas,
+                    originalConfig: chart.config
                 });
             }
         }, 100);

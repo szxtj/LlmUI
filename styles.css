@@ -284,10 +284,36 @@ body.light-mode .titlebar-button.close-btn:hover {
 }
 
 body.light-mode .toast {
-    background: #ffffff;
-    border: 1px solid #dee2e6;
+    background: rgba(248, 250, 252, 0.6);
+    backdrop-filter: blur(30px) saturate(150%);
+    -webkit-backdrop-filter: blur(30px) saturate(150%);
+    border: 2px solid rgba(0, 102, 204, 0.8);
     color: var(--text-primary);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 16px 48px rgba(0, 102, 204, 0.15), 
+                0 0 0 1px rgba(0, 102, 204, 0.1),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+
+body.light-mode .toast.warning {
+    background: rgba(255, 251, 240, 0.6);
+    backdrop-filter: blur(30px) saturate(150%);
+    -webkit-backdrop-filter: blur(30px) saturate(150%);
+    border-color: rgba(245, 158, 11, 0.8);
+    border-width: 2px;
+    box-shadow: 0 16px 48px rgba(245, 158, 11, 0.15),
+                0 0 0 1px rgba(245, 158, 11, 0.1),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+
+body.light-mode .toast.info {
+    background: rgba(240, 249, 255, 0.6);
+    backdrop-filter: blur(30px) saturate(150%);
+    -webkit-backdrop-filter: blur(30px) saturate(150%);
+    border-color: rgba(0, 102, 204, 0.8);
+    border-width: 2px;
+    box-shadow: 0 16px 48px rgba(0, 102, 204, 0.15),
+                0 0 0 1px rgba(0, 102, 204, 0.1),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.8);
 }
 
 body.light-mode pre,
@@ -324,16 +350,28 @@ body.light-mode .toggle-switch input:checked + .toggle-slider {
     background: linear-gradient(135deg, var(--color-primary) 0%, #0077a3 100%);
 }
 
+/* 浅色模式滚动条样式 - 照搬深色模式 */
+body.light-mode::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
 body.light-mode::-webkit-scrollbar-track {
-    background: #f8f9fa;
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 3px;
 }
 
 body.light-mode::-webkit-scrollbar-thumb {
-    background: #ced4da;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
 }
 
 body.light-mode::-webkit-scrollbar-thumb:hover {
-    background: #adb5bd;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+body.light-mode::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 
@@ -379,12 +417,52 @@ body.light-mode .prompt-content pre {
     border: 1px solid #e9ecef;
 }
 
+body.light-mode .prompt-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+body.light-mode .prompt-content::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 3px;
+}
+
 body.light-mode .prompt-content::-webkit-scrollbar-thumb {
-    background: #ced4da;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
 }
 
 body.light-mode .prompt-content::-webkit-scrollbar-thumb:hover {
-    background: #adb5bd;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+/* 浅色模式下的自定义选项滚动条 */
+body.light-mode .custom-options::-webkit-scrollbar {
+    width: 6px;
+}
+
+body.light-mode .custom-options::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 3px;
+}
+
+body.light-mode .custom-options::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
+}
+
+body.light-mode .custom-options::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+/* 浅色模式下的 Firefox 滚动条样式 */
+body.light-mode .chat-container {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.3) transparent;
+}
+
+body.light-mode .chat-list {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.3) transparent;
 }
 
 /* 浅色模式下保持头像外圈彩色 */
@@ -511,6 +589,8 @@ body.light-mode::before {
     backdrop-filter: blur(20px);
     position: relative;
     overflow: hidden;
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+    z-index: 10;
 }
 
 .sidebar::before {
@@ -748,7 +828,11 @@ body.light-mode .chat-item.confirming-delete {
     flex: 1;
     overflow-y: auto;
     padding: var(--space-xl) 0;
+    padding-bottom: var(--space-xl); /* 确保内容不会被遮挡 */
     position: relative;
+    contain: layout style paint; /* 性能优化 */
+    scrollbar-width: thin; /* Firefox 滚动条 */
+    scrollbar-color: var(--glass-border) transparent; /* Firefox 滚动条颜色 */
 }
 
 /* 聊天容器使用全局滚动条样式 */
@@ -978,6 +1062,10 @@ body.light-mode .chat-item.confirming-delete {
     background: var(--glass-bg);
     backdrop-filter: blur(20px);
     position: relative;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+    will-change: auto;
+    transform: translateZ(0);
 }
 
 .input-container::before {
@@ -1978,8 +2066,7 @@ body.light-mode .chat-item.confirming-delete {
 .container,
 .sidebar,
 .main-content,
-.chat-container,
-.input-container {
+.chat-container {
     will-change: auto;
     transform: translateZ(0);
 }
@@ -2139,9 +2226,6 @@ body {
 }
 
 /* 优化渲染性能 */
-.chat-container {
-    contain: layout style paint;
-}
 
 .message {
     contain: layout style;
@@ -2456,10 +2540,6 @@ body {
 }
 
 /* 修复滚动条在不同浏览器中的显示 */
-.chat-container {
-    scrollbar-width: thin;
-    scrollbar-color: var(--glass-border) transparent;
-}
 
 .chat-list {
     scrollbar-width: thin;
@@ -2531,13 +2611,6 @@ body {
 }
 
 /* 最终的视觉调整 */
-.sidebar {
-    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
-}
-
-.input-container {
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
-}
 
 /* 确保所有交互元素都有适当的过渡 */
 button,
@@ -2552,18 +2625,9 @@ button,
     z-index: 3000;
 }
 
-.sidebar {
-    z-index: 10;
-}
 
-.input-container {
-    z-index: 10;
-}
 
 /* 确保内容不会被遮挡 */
-.chat-container {
-    padding-bottom: var(--space-xl);
-}
 
 /* 最终的性能优化 */
 .message,
@@ -3424,8 +3488,11 @@ body.light-mode .modal-overlay {
 }
 
 body.light-mode .modal-content {
-    background: rgba(255, 255, 255, 0.95);
-    border-color: rgba(0, 0, 0, 0.1);
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
 body.light-mode .toggle-slider {
