@@ -383,55 +383,26 @@ class DatabaseManager {
                 throw new Error(connectResult.error);
             }
 
-            // 检查当前查询模式
-            const isSmartMode = window.settingsManager && window.settingsManager.isSmartQueryMode();
-
-            if (isSmartMode) {
-                // 智能查询模式：只获取schema和样本数据
-                const schemaResult = await window.electronAPI.getDBSchemaOnly();
-                if (!schemaResult.success) {
-                    throw new Error(schemaResult.error);
-                }
-
-                const sampleResult = await window.electronAPI.getDBSampleData(5);
-                if (!sampleResult.success) {
-                    throw new Error(sampleResult.error);
-                }
-
-                // 保存连接信息（保持连接，用于后续执行SQL）
-                this.connectionInfo = { ...connectionData, database: dbName };
-                this.schemaInfo = schemaResult.schemaInfo;
-                this.sampleData = sampleResult.sampleData;
-                this.dataDump = null; // 智能模式不需要完整数据
-                this.isConnected = true;
-                this.isSmartMode = true;
-
-                showToast(`已连接到数据库: ${dbName}（智能查询模式）`, 'info');
-            } else {
-                // 全量数据模式：获取所有数据
-                const schemaResult = await window.electronAPI.getDBSchema();
-                if (!schemaResult.success) {
-                    throw new Error(schemaResult.error);
-                }
-
-                const dataDumpResult = await window.electronAPI.getDBDataDump();
-                if (!dataDumpResult.success) {
-                    throw new Error(dataDumpResult.error);
-                }
-
-                // 立即断开数据库连接（已经获取了数据）
-                await window.electronAPI.disconnectDB();
-
-                // 保存连接信息
-                this.connectionInfo = { ...connectionData, database: dbName };
-                this.schemaInfo = schemaResult.schemaInfo;
-                this.dataDump = dataDumpResult.dataDump;
-                this.sampleData = null;
-                this.isConnected = true;
-                this.isSmartMode = false;
-
-                showToast(`已获取数据库数据: ${dbName}（全量数据模式）`, 'info');
+            // 只获取schema和样本数据
+            const schemaResult = await window.electronAPI.getDBSchemaOnly();
+            if (!schemaResult.success) {
+                throw new Error(schemaResult.error);
             }
+
+            const sampleResult = await window.electronAPI.getDBSampleData(5);
+            if (!sampleResult.success) {
+                throw new Error(sampleResult.error);
+            }
+
+            // 保存连接信息（保持连接，用于后续执行SQL）
+            this.connectionInfo = { ...connectionData, database: dbName };
+            this.schemaInfo = schemaResult.schemaInfo;
+            this.sampleData = sampleResult.sampleData;
+            this.dataDump = null; // 不需要完整数据
+            this.isConnected = true;
+            this.isSmartMode = true;
+
+            showToast(`已连接到数据库: ${dbName}`, 'info');
 
             // 保存数据库信息到当前对话
             this.saveDatabaseInfoToCurrentChat();
@@ -647,7 +618,7 @@ class DatabaseManager {
         return prompt;
     }
 
-    // 智能查询模式的提示词
+    // 生成数据库查询提示词
     getSmartQueryPrompt() {
         if (!this.schemaInfo || !this.sampleData) {
             return '';
@@ -711,7 +682,7 @@ class DatabaseManager {
     // 断开连接
     async disconnect() {
         try {
-            // 在智能查询模式下，需要真正断开数据库连接
+            // 需要真正断开数据库连接
             if (this.isSmartMode) {
                 await window.electronAPI.disconnectDB();
             }

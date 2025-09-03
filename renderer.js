@@ -590,7 +590,7 @@ function createPromptContainer(messageElement, userContent, databaseInfo) {
             <svg class="prompt-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>已连接: ${databaseInfo.host} / ${databaseInfo.database} (${databaseInfo.queryMode === 'smart' ? '智能查询' : '全量数据'}模式)</span>
+            <span>已连接: ${databaseInfo.host} / ${databaseInfo.database}</span>
             <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
@@ -959,7 +959,7 @@ async function sendMessage() {
             host: window.dbManager.connectionInfo.host,
             database: window.dbManager.connectionInfo.database,
             schemaPrompt: schemaPrompt,
-            queryMode: window.dbManager.isSmartMode ? 'smart' : 'full'
+            queryMode: 'smart'
         };
     }
 
@@ -1005,7 +1005,7 @@ async function sendMessage() {
     const messageContent = messageDiv.querySelector('.message-text-content');
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
-    // 检查是否是智能查询模式
+    // 检查是否已连接数据库
     const isSmartMode = window.dbManager && 
                        window.dbManager.isConnected && 
                        window.dbManager.isSmartMode &&
@@ -1013,7 +1013,7 @@ async function sendMessage() {
                        window.settingsManager.isSmartQueryMode();
 
     if (isSmartMode) {
-        // 使用 Text2SQL 智能查询模式
+        // 使用 Text2SQL 查询
         await handleSmartQueryMode(message, chatIdAtStart, messageDiv);
         
         // 完成后更新状态
@@ -1038,25 +1038,16 @@ async function sendMessage() {
         // 构建要发送的消息
         let messagesToSend;
         
-        // 如果连接了数据库（全量模式），只发送当前带数据库信息的消息
-        if (window.dbManager && window.dbManager.isConnected && !isSmartMode) {
-            // 全量模式：每次独立查询，只发送当前消息
-            const currentUserMessage = currentMessages[currentMessages.length - 2]; // 倒数第二个是用户消息
-            messagesToSend = [
-                { role: 'user', content: currentUserMessage.content }
-            ];
-        } else {
-            // 普通对话模式和智能模式：包含历史记录
-            // 使用原始内容（如果有的话）以避免发送数据库提示词
-            messagesToSend = currentMessages.slice(0, -1).map(msg => {
-                if (msg.role === 'user' && msg.originalContent) {
-                    // 如果有原始内容，使用原始内容
-                    return { role: msg.role, content: msg.originalContent };
-                }
-                // 助手消息或没有原始内容的消息，保持原样
-                return { role: msg.role, content: msg.content };
-            });
-        }
+        // 包含历史记录
+        // 使用原始内容（如果有的话）以避免发送数据库提示词
+        messagesToSend = currentMessages.slice(0, -1).map(msg => {
+            if (msg.role === 'user' && msg.originalContent) {
+                // 如果有原始内容，使用原始内容
+                return { role: msg.role, content: msg.originalContent };
+            }
+            // 助手消息或没有原始内容的消息，保持原样
+            return { role: msg.role, content: msg.content };
+        });
         
         let reader;
         let decoder = new TextDecoder();

@@ -187,7 +187,7 @@ class DatabaseHandler {
         }
     }
 
-    // 获取表结构信息（用于智能查询模式）
+    // 获取表结构信息
     async getSchemaOnly() {
         if (!this.connection) {
             return { success: false, error: '未连接到数据库' };

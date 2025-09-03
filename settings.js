@@ -3,7 +3,6 @@ class SettingsManager {
     constructor() {
         this.settings = {
             darkMode: true,  // 默认深色模式
-            queryMode: 'smart',  // 默认智能查询模式
             modelProvider: 'glm',  // 默认使用 GLM
             // 模型配置
             models: {
@@ -11,12 +10,7 @@ class SettingsManager {
                 local: {
                     apiUrl: 'http://127.0.0.1:5000/v1/chat/completions'
                 },
-                // 全量数据模式使用的模型
-                full: {
-                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
-                    model: 'local-model'
-                },
-                // 智能查询模式使用的模型（目前与全量模式相同）
+                // 数据库查询使用的模型
                 smart: {
                     apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
                     model: 'local-model'
@@ -101,11 +95,6 @@ class SettingsManager {
         // 应用深色模式
         this.applyDarkMode(this.settings.darkMode);
 
-        // 应用查询模式
-        const queryModeInputs = document.querySelectorAll('input[name="queryMode"]');
-        queryModeInputs.forEach(input => {
-            input.checked = input.value === this.settings.queryMode;
-        });
 
         // 应用模型提供商
         const modelProviderInputs = document.querySelectorAll('input[name="modelProvider"]');
@@ -417,27 +406,6 @@ class SettingsManager {
             });
         }
 
-        // 查询模式切换
-        const queryModeInputs = document.querySelectorAll('input[name="queryMode"]');
-        queryModeInputs.forEach(input => {
-            input.addEventListener('change', (e) => {
-                if (e.target.checked) {
-                    const oldMode = this.settings.queryMode;
-                    const newMode = e.target.value;
-
-                    this.settings.queryMode = newMode;
-                    this.saveSettings();
-
-                    const modeName = newMode === 'full' ? '全量数据' : '智能查询';
-                    showToast(`查询模式已切换为${modeName}模式`, 'info');
-
-                    // 如果已连接数据库且模式发生变化，提醒用户需要重新连接
-                    if (window.dbManager && window.dbManager.isConnected && oldMode !== newMode) {
-                        showToast('模式已切换，请重新连接数据库以应用新模式', 'warning');
-                    }
-                }
-            });
-        });
 
         // 模型提供商切换
         const modelProviderInputs = document.querySelectorAll('input[name="modelProvider"]');
@@ -546,12 +514,7 @@ class SettingsManager {
     resetToDefaults() {
         this.settings = {
             darkMode: true,
-            queryMode: 'smart',
             models: {
-                full: {
-                    apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
-                    model: 'local-model'
-                },
                 smart: {
                     apiUrl: 'http://127.0.0.1:5000/v1/chat/completions',
                     model: 'local-model'
@@ -581,11 +544,10 @@ class SettingsManager {
             
             return config;
         } else {
-            const mode = this.settings.queryMode;
             return {
                 provider: 'local',
                 apiUrl: this.settings.models.local.apiUrl,
-                model: this.settings.models[mode].model
+                model: this.settings.models.smart.model
             };
         }
     }
@@ -605,9 +567,9 @@ class SettingsManager {
         return false;
     }
 
-    // 判断是否是智能查询模式
+    // 判断是否使用Text2SQL模式
     isSmartQueryMode() {
-        return this.settings.queryMode === 'smart';
+        return true;
     }
 }
 
