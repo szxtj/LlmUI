@@ -549,15 +549,12 @@ class DatabaseManager {
             return '';
         }
 
-        // 根据模式返回不同的提示词
-        if (this.isSmartMode) {
-            return this.getSmartQueryPrompt();
-        } else {
-            return this.getFullDataPrompt();
-        }
+        // 全量数据模式已弃用，只使用智能查询模式
+        return this.getSmartQueryPrompt();
     }
 
-    // 全量数据模式的提示词
+    // 全量数据模式已弃用
+    /*
     getFullDataPrompt() {
         if (!this.dataDump) {
             return '';
@@ -617,6 +614,7 @@ class DatabaseManager {
         
         return prompt;
     }
+    */
 
     // 生成数据库查询提示词
     getSmartQueryPrompt() {

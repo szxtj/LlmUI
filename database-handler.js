@@ -102,6 +102,8 @@ class DatabaseHandler {
         }
     }
 
+    // 全量数据查询模式已弃用
+    /*
     async getDataDump() {
         if (!this.connection) {
             return { success: false, error: '未连接到数据库' };
@@ -165,6 +167,7 @@ class DatabaseHandler {
             return { success: false, error: error.message };
         }
     }
+    */
 
     async disconnect() {
         if (this.connection) {

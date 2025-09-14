@@ -1006,9 +1006,9 @@ async function sendMessage() {
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
     // 检查是否已连接数据库
+    // 全量数据模式已弃用，只使用智能查询模式
     const isSmartMode = window.dbManager && 
                        window.dbManager.isConnected && 
-                       window.dbManager.isSmartMode &&
                        window.settingsManager && 
                        window.settingsManager.isSmartQueryMode();
 
