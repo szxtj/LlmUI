@@ -102,72 +102,7 @@ class DatabaseHandler {
         }
     }
 
-    // 全量数据查询模式已弃用
-    /*
-    async getDataDump() {
-        if (!this.connection) {
-            return { success: false, error: '未连接到数据库' };
-        }
 
-        try {
-            const [tables] = await this.connection.execute(`
-                SELECT TABLE_NAME 
-                FROM information_schema.TABLES 
-                WHERE TABLE_SCHEMA = DATABASE()
-                ORDER BY TABLE_NAME
-            `);
-
-            const dataDump = {
-                database: this.connection.config.database,
-                tables: []
-            };
-
-            for (const table of tables) {
-                const tableName = table.TABLE_NAME;
-                
-                // 获取表结构
-                const [columns] = await this.connection.execute(`
-                    SELECT 
-                        COLUMN_NAME,
-                        COLUMN_TYPE,
-                        COLUMN_KEY
-                    FROM information_schema.COLUMNS
-                    WHERE TABLE_SCHEMA = DATABASE()
-                    AND TABLE_NAME = ?
-                    ORDER BY ORDINAL_POSITION
-                `, [tableName]);
-
-                // 获取表的所有数据（不限制行数）
-                // 使用反引号转义表名以防止SQL注入
-                const escapedTableName = tableName.replace(/`/g, '``');
-                const [rows] = await this.connection.execute(
-                    `SELECT * FROM \`${escapedTableName}\``
-                );
-
-                // 获取总行数
-                const [countResult] = await this.connection.execute(
-                    `SELECT COUNT(*) as total FROM \`${escapedTableName}\``
-                );
-                const totalRows = countResult[0].total;
-
-                dataDump.tables.push({
-                    name: tableName,
-                    columns: columns.map(col => ({
-                        name: col.COLUMN_NAME,
-                        type: col.COLUMN_TYPE,
-                        key: col.COLUMN_KEY
-                    })),
-                    data: rows,
-                    totalRows: totalRows
-                });
-            }
-
-            return { success: true, dataDump };
-        } catch (error) {
-            return { success: false, error: error.message };
-        }
-    }
-    */
 
     async disconnect() {
         if (this.connection) {

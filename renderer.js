@@ -718,8 +718,13 @@ function renderChartFromContent(content, messageElement) {
                                 weight: 'bold'
                             }
                         }
-                    },
-                    scales: {
+                    }
+                };
+                
+                // 只为需要坐标轴的图表类型添加scales配置
+                const chartTypesWithScales = ['bar', 'line', 'scatter', 'bubble'];
+                if (chartTypesWithScales.includes(chart.config.type)) {
+                    chartOptions.scales = {
                         x: {
                             ...chart.config.options?.scales?.x,
                             ticks: {
@@ -748,8 +753,8 @@ function renderChartFromContent(content, messageElement) {
                                 color: gridColor
                             }
                         }
-                    }
-                };
+                    };
+                }
                 
                 // 使用Chart.js渲染图表
                 const chartInstance = new Chart(canvas, {
@@ -1005,8 +1010,7 @@ async function sendMessage() {
     const messageContent = messageDiv.querySelector('.message-text-content');
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
-    // 检查是否已连接数据库
-    // 全量数据模式已弃用，只使用智能查询模式
+    // 检查是否已连接数据库并使用智能查询模式
     const isSmartMode = window.dbManager && 
                        window.dbManager.isConnected && 
                        window.settingsManager && 

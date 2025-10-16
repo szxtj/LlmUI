@@ -52,12 +52,10 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 ### Database Integration Pattern
 1. **Connection**: Modal UI → IPC → DatabaseHandler → MySQL
 2. **Data Loading**: 
-   - `getSchemaInfo()` - Table structures
-   - `getDataDump()` - ALL rows from ALL tables (no pagination)
-3. **System Prompt Generation**: Complete data formatted as markdown tables
-4. **Query Modes**:
-   - **Full Data Mode**: Loads everything into context (default)
-   - **Smart Query Mode**: Uses Text2SQL (experimental, see `handleSmartQueryMode`)
+   - `getSchemaInfo()` - Table structures and sample data
+3. **System Prompt Generation**: Schema and sample data formatted as markdown tables
+4. **Query Mode**:
+   - **Smart Query Mode**: Uses Text2SQL for intelligent database queries
 
 ### UI Component Architecture
 - **Custom Window Controls**: Frameless design with custom titlebar

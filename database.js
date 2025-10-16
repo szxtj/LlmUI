@@ -4,7 +4,6 @@ class DatabaseManager {
         this.isConnected = false;
         this.connectionInfo = null;
         this.schemaInfo = null;
-        this.dataDump = null;
         this.sampleData = null;
         this.isSmartMode = false;
         this.isConfirmingDisconnect = false;
@@ -398,7 +397,6 @@ class DatabaseManager {
             this.connectionInfo = { ...connectionData, database: dbName };
             this.schemaInfo = schemaResult.schemaInfo;
             this.sampleData = sampleResult.sampleData;
-            this.dataDump = null; // 不需要完整数据
             this.isConnected = true;
             this.isSmartMode = true;
 
@@ -549,72 +547,8 @@ class DatabaseManager {
             return '';
         }
 
-        // 全量数据模式已弃用，只使用智能查询模式
         return this.getSmartQueryPrompt();
     }
-
-    // 全量数据模式已弃用
-    /*
-    getFullDataPrompt() {
-        if (!this.dataDump) {
-            return '';
-        }
-
-        let prompt = `\n\n【数据库: ${this.dataDump.database}】\n`;
-        prompt += `以下是数据库的完整数据，请基于这些数据准确回答用户问题。\n\n`;
-
-        this.dataDump.tables.forEach(table => {
-            prompt += `■ 表 ${table.name} (${table.totalRows}条记录)\n`;
-            
-            // 表结构
-            prompt += `字段: `;
-            prompt += table.columns.map(col => {
-                let field = col.name + ':' + col.type;
-                if (col.key === 'PRI') field += '[主键]';
-                return field;
-            }).join(', ');
-            prompt += '\n';
-            
-            // 表数据
-            if (table.data && table.data.length > 0) {
-                prompt += `\n数据:\n`;
-                const columnNames = Object.keys(table.data[0]);
-                prompt += columnNames.join(' | ') + '\n';
-                prompt += columnNames.map(() => '---').join(' | ') + '\n';
-                
-                table.data.forEach(row => {
-                    const values = columnNames.map(col => {
-                        const value = row[col];
-                        if (value === null) return 'NULL';
-                        if (typeof value === 'string' && value.length > 50) {
-                            return value.substring(0, 47) + '...';
-                        }
-                        return String(value);
-                    });
-                    prompt += values.join(' | ') + '\n';
-                });
-            } else {
-                prompt += `(空表)\n`;
-            }
-            prompt += `\n`;
-        });
-
-        prompt += `请直接分析以上数据回答问题，无需编写SQL。\n`;
-        prompt += `如果数据适合以图表形式展示（如统计、分布、趋势等），请生成相应的图表代码。\n`;
-        prompt += `支持的图表类型：柱状图(bar)、折线图(line)、饼图(pie)、散点图(scatter)、雷达图(radar)、热力图(heatmap)\n`;
-        prompt += `生成图表时使用以下格式：\n`;
-        prompt += `\`\`\`chart\n`;
-        prompt += `{\n`;
-        prompt += `  "type": "图表类型",\n`;
-        prompt += `  "title": "图表标题",\n`;
-        prompt += `  "data": { ... },  // Chart.js 格式的数据\n`;
-        prompt += `  "options": { ... }  // Chart.js 的配置选项(可选)\n`;
-        prompt += `}\n`;
-        prompt += `\`\`\`\n\n`;
-        
-        return prompt;
-    }
-    */
 
     // 生成数据库查询提示词
     getSmartQueryPrompt() {
@@ -730,7 +664,6 @@ class DatabaseManager {
             databaseInfo: {
                 connectionInfo: this.connectionInfo,
                 schemaInfo: this.schemaInfo,
-                dataDump: this.dataDump,
                 sampleData: this.sampleData,
                 isSmartMode: this.isSmartMode
             }
@@ -759,7 +692,6 @@ class DatabaseManager {
 
         this.connectionInfo = chat.databaseInfo.connectionInfo;
         this.schemaInfo = chat.databaseInfo.schemaInfo;
-        this.dataDump = chat.databaseInfo.dataDump;
         this.sampleData = chat.databaseInfo.sampleData || null;
         this.isSmartMode = chat.databaseInfo.isSmartMode || false;
         this.isConnected = true;
@@ -771,7 +703,6 @@ class DatabaseManager {
         this.isConnected = false;
         this.connectionInfo = null;
         this.schemaInfo = null;
-        this.dataDump = null;
         this.sampleData = null;
         this.isSmartMode = false;
         this.isConfirmingDisconnect = false;
