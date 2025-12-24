@@ -241,6 +241,16 @@ class DatabaseHandler {
         }
 
         try {
+            const safeLimit = (() => {
+                const n = Number(limit);
+                if (!Number.isFinite(n)) return 5;
+                const i = Math.floor(n);
+                // 夹取范围，避免过大读取
+                if (i < 1) return 5;
+                if (i > 50) return 50;
+                return i;
+            })();
+
             const [tables] = await this.connection.execute(`
                 SELECT TABLE_NAME 
                 FROM information_schema.TABLES 
@@ -260,9 +270,10 @@ class DatabaseHandler {
                 const escapedTableName = tableName.replace(/`/g, '``');
                 
                 // 获取样本数据
+                // 注意：部分 MySQL 版本/驱动组合对 LIMIT ? 预处理参数支持不佳，会报
+                // "Incorrect arguments to mysqld_stmt_execute"，因此这里使用安全整数内联。
                 const [rows] = await this.connection.execute(
-                    `SELECT * FROM \`${escapedTableName}\` LIMIT ?`,
-                    [limit]
+                    `SELECT * FROM \`${escapedTableName}\` LIMIT ${safeLimit}`
                 );
 
                 // 获取总行数

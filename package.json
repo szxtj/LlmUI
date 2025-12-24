@@ -62,7 +62,8 @@
       "!.git",
       "!.gitignore",
       "!CLAUDE.md",
-      "!record/**"
+      "!record/**",
+      "!storage/**"
     ]
   }
 }

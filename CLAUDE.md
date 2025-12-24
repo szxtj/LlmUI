@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LLM Chat is an Electron-based desktop application that provides a chat interface with **multiple AI model support** (Local LLM, Google Gemini, Zhipu GLM) and MySQL database integration. The app operates as a RAG (Retrieval-Augmented Generation) system, loading complete database data into the AI context for accurate analysis.
+LLM Chat is an Electron-based desktop application that provides a chat interface with **multiple AI model support** (Local LLM, Google Gemini) and MySQL database integration. The app operates as a RAG (Retrieval-Augmented Generation) system, loading database context into the AI prompt for analysis.
 
 **Current Version**: 2.3.0 (October 2025)
 
@@ -31,7 +31,6 @@ Note: No testing or linting scripts are configured.
 2. **Renderer Process** (`renderer.js` - 2000+ lines) handles chat UI and multi-model LLM communication
 3. **Model Handlers**:
    - `gemini-handler.js`: Google Gemini API integration via OpenAI SDK
-   - GLM: Direct API integration in renderer.js with thinking mode support
    - Local LLM: OpenAI-compatible API calls
 4. **Database Connection** (`database.js` + `database-handler.js`) manages MySQL connection and data loading
 5. **Storage** (`storage-handler.js`) manages file-based persistence in `storage/` directory
@@ -52,7 +51,7 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 - **Chat State**: Managed in `renderer.js` with `currentChatId` and `currentMessages`
 - **Database State**: Singleton `DatabaseManager` instance in `database.js`
 - **Settings**: Persisted to `storage/settings.json` via `storage-handler.js`
-  - Model provider selection: 'local', 'gemini', 'glm'
+  - Model provider selection: 'local', 'gemini'
   - API keys and model configurations
   - Theme preferences
 - **Chat Storage**: File-based persistence in `storage/chats.json`
@@ -66,15 +65,9 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 - **Multi-model streaming support**:
   - **Local LLM**: Direct fetch with SSE
   - **Gemini**: Via OpenAI SDK, converted to SSE format in `gemini-handler.js`
-  - **GLM**: Direct fetch to `open.bigmodel.cn` API with thinking mode enabled
 - Stream parsing handles:
-  - **Thinking blocks**: `<think>...</think>` tags from GLM
   - **Content blocks**: Regular response content
   - **Delta updates**: Real-time UI updates during streaming
-- Smart thinking detection:
-  - Timestamp tracking for thinking duration
-  - Collapsible UI for thinking content
-  - Separate display of thinking vs. final answer
 
 ### Model Integration Pattern
 
@@ -90,22 +83,11 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
    if (modelConfig.provider === "gemini") {
      // Use gemini-handler.js via IPC
      window.electronAPI.geminiChatStream(messages, options);
-   } else if (modelConfig.provider === "glm") {
-     // Direct API call with thinking mode
-     fetch("https://open.bigmodel.cn/api/paas/v4/chat/completions", {
-       body: { thinking: { type: "enabled" } },
-     });
    } else {
      // Local LLM via OpenAI-compatible API
      fetch(modelConfig.apiUrl);
    }
    ```
-
-3. **Thinking Mode Processing** (GLM only):
-   - Detects `<think>` tags in stream
-   - Creates collapsible thinking container
-   - Tracks thinking duration
-   - Displays separately from main content
 
 ### Database Integration Pattern
 
@@ -145,7 +127,6 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 - **Auto-scroll**: Smart scrolling that preserves user position
 - **Model-specific**:
   - Gemini: 6000 max tokens, medium reasoning effort
-  - GLM: 6000 max tokens, thinking mode enabled by default
   - Local: Configurable based on model capabilities
 
 ### Security Considerations
@@ -161,20 +142,11 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 ### Model Selection Flow
 
 1. User opens settings modal
-2. Selects radio button: Local LLM / Gemini / GLM
-3. Enters API key (for Gemini/GLM) or API URL (for Local)
+2. Selects radio button: Local LLM / Gemini
+3. Enters API key (for Gemini) or API URL (for Local)
 4. Settings saved to `storage/settings.json`
 5. `SettingsManager.getCurrentModelConfig()` returns active config
 6. Renderer uses config to route requests to appropriate handler
-
-### GLM Thinking Mode
-
-1. Enable thinking in request: `thinking: { type: 'enabled' }`
-2. API returns special format: `data: {"choices":[{"delta":{"content":"<think>...</think>actual content"}}]}`
-3. Parser detects `<think>` tag → Creates thinking container
-4. Thinking content extracted and displayed separately
-5. Main content displayed in message body
-6. User can click "思考" to expand/collapse
 
 ### Gemini Integration via OpenAI SDK
 
@@ -198,9 +170,8 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 3. Get current model config from settings
 4. Route to appropriate handler:
    - Gemini: IPC call to `gemini-handler.js`
-   - GLM: Direct fetch with thinking enabled
    - Local: Direct fetch to configured URL
-5. Parse SSE stream for thinking/content blocks
+5. Parse SSE stream for content blocks
 6. Update UI in real-time
 7. Save to `storage/chats.json` on completion
 
@@ -222,26 +193,23 @@ Renderer ←→ Preload (contextBridge) ←→ Main Process ←→ DatabaseHandl
 
 - **Full Data Loading**: The app loads COMPLETE database data - ensure DBs aren't too large
 - **No Pagination**: All data fetched at once - can cause memory issues with large tables
-- **Model Provider State**: Stored in `settings.modelProvider` ('local'|'gemini'|'glm')
+- **Model Provider State**: Stored in `settings.modelProvider` ('local'|'gemini')
 - **API Key Security**: Currently stored in plaintext in `storage/settings.json` - **needs encryption**
 - **File Storage**: Production uses `app.getPath('userData')/storage/`
-- **Thinking Mode**: Only GLM fully supports with `<think>` tags
 - **Gemini Reasoning**: Uses `reasoning_effort` but no visible thinking output
 - **Stream Formats**: Different models return slightly different SSE formats - parser handles all
 - **Console Logs**: Most debug logs commented out for production
 - **Error Handling**: Toast notifications for user-facing errors
-- **Offline Capability**: Only Local LLM mode works offline; Gemini/GLM need internet
+- **Offline Capability**: Only Local LLM mode works offline; Gemini needs internet
 
 ## Version History
 
 ### v2.3.0 (October 2025)
 
 - Added Gemini model support via OpenAI SDK
-- Added GLM model support with thinking mode
 - Implemented file-based storage system (`storage-handler.js`)
 - Enhanced settings management for multiple models
 - Improved stream parsing for different model formats
-- Added thinking process visualization for GLM
 
 ### v2.0.0 beta (January 2025)
 

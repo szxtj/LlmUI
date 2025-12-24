@@ -29,7 +29,7 @@ class GeminiHandler {
 
         try {
             const requestOptions = {
-                model: options.model || 'gemini-2.5-flash',
+                model: options.model || 'gemini-3-flash-preview',
                 messages: messages,
                 stream: options.stream || false,
                 temperature: options.temperature || 0.7,

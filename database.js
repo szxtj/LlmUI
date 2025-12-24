@@ -8,6 +8,7 @@ class DatabaseManager {
         this.isSmartMode = false;
         this.isConfirmingDisconnect = false;
         this.disconnectTimeout = null;
+        this._ragReady = false;
         this.init();
     }
 
@@ -400,10 +401,13 @@ class DatabaseManager {
             this.isConnected = true;
             this.isSmartMode = true;
 
+            // 构建 RAG 索引（可选，失败不影响旧模式）
+            this.rebuildRagIndex();
+
             showToast(`已连接到数据库: ${dbName}`, 'info');
 
             // 保存数据库信息到当前对话
-            this.saveDatabaseInfoToCurrentChat();
+            await this.saveDatabaseInfoToCurrentChat();
 
             // 更新UI状态
             this.updateConnectionStatus();
@@ -541,74 +545,46 @@ class DatabaseManager {
         };
     }
 
-    // 获取数据库结构的SQL提示词
-    getSchemaPrompt() {
-        if (!this.isConnected) {
-            return '';
-        }
+    // 根据用户问题生成数据库增强上下文（RAG）
+    getAugmentationPromptForQuery(query) {
+        if (!this.isConnected) return '';
 
-        return this.getSmartQueryPrompt();
+        return this.getRagPromptForQuery(query);
     }
 
-    // 生成数据库查询提示词
-    getSmartQueryPrompt() {
-        if (!this.schemaInfo || !this.sampleData) {
-            return '';
+    rebuildRagIndex() {
+        try {
+            if (!window.dbRagEngine || typeof window.dbRagEngine.buildIndex !== 'function') {
+                this._ragReady = false;
+                return;
+            }
+
+            const result = window.dbRagEngine.buildIndex({
+                connectionInfo: this.connectionInfo,
+                schemaInfo: this.schemaInfo,
+                sampleData: this.sampleData
+            });
+            this._ragReady = !!result && result.success;
+        } catch (e) {
+            this._ragReady = false;
+        }
+    }
+
+    getRagPromptForQuery(query) {
+        if (!query || !String(query).trim()) return '';
+        if (!window.dbRagEngine || typeof window.dbRagEngine.buildContext !== 'function') return '';
+
+        // 若索引还没准备好，尝试构建一次
+        if (!this._ragReady) {
+            this.rebuildRagIndex();
         }
 
-        let prompt = `\n\n【MySQL数据库】${this.schemaInfo.database}\n\n`;
-        prompt += `你是SQL专家，根据以下结构生成MySQL查询。\n\n`;
-        
-        // 表结构（精简版）
-        prompt += `## 表结构\n`;
-        this.schemaInfo.tables.forEach(table => {
-            prompt += `\n**${table.name}**`;
-            if (table.comment) prompt += ` - ${table.comment}`;
-            prompt += '\n';
-            
-            // 只显示重要字段信息
-            table.columns.forEach(col => {
-                prompt += `- ${col.name}: ${col.type}`;
-                if (col.key === 'PRI') prompt += ' [PK]';
-                else if (col.key === 'UNI') prompt += ' [唯一]';
-                else if (col.key === 'MUL') prompt += ' [索引]';
-                if (col.comment) prompt += ` (${col.comment})`;
-                prompt += '\n';
-            });
-            
-            // 外键（简化）
-            if (table.foreignKeys && table.foreignKeys.length > 0) {
-                prompt += '外键: ';
-                prompt += table.foreignKeys.map(fk => 
-                    `${fk.column}→${fk.referencedTable}.${fk.referencedColumn}`
-                ).join(', ');
-                prompt += '\n';
-            }
-        });
+        if (!this._ragReady) return '';
 
-        // 样本数据（只显示前2行）
-        prompt += `\n## 数据样例\n`;
-        this.sampleData.tables.forEach(table => {
-            if (table.sampleRows && table.sampleRows.length > 0) {
-                prompt += `\n${table.name}: `;
-                const firstRow = table.sampleRows[0];
-                const sample = Object.entries(firstRow)
-                    .slice(0, 4) // 只显示前4个字段
-                    .map(([k, v]) => `${k}=${v === null ? 'NULL' : v}`)
-                    .join(', ');
-                prompt += sample;
-                if (Object.keys(firstRow).length > 4) prompt += '...';
-                prompt += ` (共${table.totalRows}行)\n`;
-            }
+        return window.dbRagEngine.buildContext(String(query), {
+            database: this.schemaInfo ? this.schemaInfo.database : (this.connectionInfo ? this.connectionInfo.database : '') ,
+            topK: 6
         });
-
-        prompt += `\n## SQL要求\n`;
-        prompt += `- 使用反引号\`包围表名和字段名\n`;
-        prompt += `- 字符串用单引号，注意NULL处理\n`;
-        prompt += `- 大数据查询需加LIMIT\n`;
-        prompt += `- 优先用JOIN而非子查询\n\n`;
-        
-        return prompt;
     }
 
     // 断开连接
@@ -625,6 +601,7 @@ class DatabaseManager {
             this.dataDump = null;
             this.sampleData = null;
             this.isSmartMode = false;
+            this._ragReady = false;
             this.updateConnectionStatus();
             showToast('已断开数据库连接', 'info');
         } catch (error) {
@@ -653,13 +630,13 @@ class DatabaseManager {
     }
 
     // 保存数据库信息到当前对话
-    saveDatabaseInfoToCurrentChat() {
+    async saveDatabaseInfoToCurrentChat() {
         if (!window.currentChatId) return;
 
-        const chat = ChatStorage.getChat(window.currentChatId);
+        const chat = await ChatStorage.getChat(window.currentChatId);
         if (!chat) return;
 
-        ChatStorage.saveChat({
+        await ChatStorage.saveChat({
             ...chat,
             databaseInfo: {
                 connectionInfo: this.connectionInfo,
@@ -671,7 +648,7 @@ class DatabaseManager {
     }
 
     // 从当前对话加载数据库信息
-    loadDatabaseInfoFromCurrentChat() {
+    async loadDatabaseInfoFromCurrentChat() {
         // 重置确认状态
         this.isConfirmingDisconnect = false;
         if (this.disconnectTimeout) {
@@ -684,7 +661,7 @@ class DatabaseManager {
             return;
         }
 
-        const chat = ChatStorage.getChat(window.currentChatId);
+        const chat = await ChatStorage.getChat(window.currentChatId);
         if (!chat || !chat.databaseInfo) {
             this.clearDatabaseInfo();
             return;
@@ -694,7 +671,35 @@ class DatabaseManager {
         this.schemaInfo = chat.databaseInfo.schemaInfo;
         this.sampleData = chat.databaseInfo.sampleData || null;
         this.isSmartMode = chat.databaseInfo.isSmartMode || false;
-        this.isConnected = true;
+
+        // 应用重启后主进程数据库连接一定是断开的：
+        // 这里自动尝试用历史 connectionInfo 重连，保证 UI 状态与真实连接一致。
+        let reconnected = false;
+        try {
+            if (this.connectionInfo && this.connectionInfo.host && this.connectionInfo.user && this.connectionInfo.database) {
+                const connectResult = await window.electronAPI.connectDB({
+                    host: this.connectionInfo.host,
+                    port: this.connectionInfo.port,
+                    user: this.connectionInfo.user,
+                    password: this.connectionInfo.password,
+                    database: this.connectionInfo.database
+                });
+                reconnected = !!(connectResult && connectResult.success);
+            }
+        } catch (e) {
+            reconnected = false;
+        }
+
+        this.isConnected = reconnected;
+
+        if (this.isConnected) {
+            // 重建 RAG 索引（可选）
+            this.rebuildRagIndex();
+        } else {
+            // 仍保留 schemaInfo/sampleData 用于历史展示；但不再显示“已连接”
+            showToast('未能恢复数据库连接，请重新连接数据库', 'warning');
+        }
+
         this.updateConnectionStatus();
     }
 
@@ -705,6 +710,7 @@ class DatabaseManager {
         this.schemaInfo = null;
         this.sampleData = null;
         this.isSmartMode = false;
+        this._ragReady = false;
         this.isConfirmingDisconnect = false;
         if (this.disconnectTimeout) {
             clearTimeout(this.disconnectTimeout);
@@ -736,7 +742,7 @@ class DatabaseManager {
     async disconnectFromCurrentChat() {
         if (!window.currentChatId) return;
 
-        const chat = ChatStorage.getChat(window.currentChatId);
+        const chat = await ChatStorage.getChat(window.currentChatId);
         if (!chat) return;
 
         // 在智能查询模式下，需要真正断开数据库连接
@@ -749,7 +755,7 @@ class DatabaseManager {
         }
 
         // 清除对话中的数据库信息
-        ChatStorage.saveChat({
+        await ChatStorage.saveChat({
             ...chat,
             databaseInfo: null
         });

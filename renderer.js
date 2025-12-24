@@ -471,7 +471,7 @@ async function selectChat(chatId) {
 
     // 加载该对话的数据库信息
     if (window.dbManager) {
-        window.dbManager.loadDatabaseInfoFromCurrentChat();
+        await window.dbManager.loadDatabaseInfoFromCurrentChat();
     }
 }
 
@@ -958,12 +958,12 @@ async function sendMessage() {
     let userMessage = message;
     let databaseInfo = null;
     if (window.dbManager && window.dbManager.isConnected) {
-        const schemaPrompt = window.dbManager.getSchemaPrompt();
-        userMessage = message + schemaPrompt;
+        const augmentedPrompt = window.dbManager.getAugmentationPromptForQuery(message);
+        userMessage = message + augmentedPrompt;
         databaseInfo = {
             host: window.dbManager.connectionInfo.host,
             database: window.dbManager.connectionInfo.database,
-            schemaPrompt: schemaPrompt,
+            schemaPrompt: augmentedPrompt,
             queryMode: 'smart'
         };
     }
@@ -1080,32 +1080,6 @@ async function sendMessage() {
                     return { done: true };
                 }
             };
-        } else if (modelConfig.provider === 'glm') {
-            // 使用 GLM API
-            const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${modelConfig.apiKey}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: messagesToSend,
-                    stream: true,
-                    temperature: 0.7,
-                    max_tokens: 6000,
-                    thinking: {
-                        type: 'enabled'  // 启用思考模式
-                    }
-                }),
-                signal: currentAbortController.signal
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            reader = response.body.getReader();
         } else {
             // 使用本地 LLM API
             const response = await fetch(modelConfig.apiUrl, {
@@ -1459,7 +1433,7 @@ SELECT * FROM users;
             },
             { 
                 role: 'user', 
-                content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getSchemaPrompt() : '')
+                content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getAugmentationPromptForQuery(message) : '')
             }
         ];
         
@@ -1472,30 +1446,6 @@ SELECT * FROM users;
             };
             
             sqlContent = await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
-        } else if (modelConfig.provider === 'glm') {
-            // 使用 GLM API
-            const sqlResponse = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${modelConfig.apiKey}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: sqlMessages,
-                    stream: false,
-                    temperature: 0.3,
-                    max_tokens: 6000
-                }),
-                signal: currentAbortController.signal
-            });
-            
-            if (!sqlResponse.ok) {
-                throw new Error(`HTTP error! status: ${sqlResponse.status}`);
-            }
-            
-            const sqlResult = await sqlResponse.json();
-            sqlContent = sqlResult.choices[0].message.content;
         } else {
             // 使用本地 LLM API
             const sqlResponse = await fetch(modelConfig.apiUrl, {
@@ -1775,32 +1725,6 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                     return { done: true };
                 }
             };
-        } else if (modelConfig.provider === 'glm') {
-            // 使用 GLM API
-            const analysisResponse = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${modelConfig.apiKey}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: analysisMessages,
-                    stream: true,
-                    temperature: 0.7,
-                    max_tokens: 6000,
-                    thinking: {
-                        type: 'enabled'  // 数据分析时启用思考模式
-                    }
-                }),
-                signal: currentAbortController.signal
-            });
-            
-            if (!analysisResponse.ok) {
-                throw new Error(`HTTP error! status: ${analysisResponse.status}`);
-            }
-            
-            analysisReader = analysisResponse.body.getReader();
         } else {
             // 使用本地 LLM API
             const analysisResponse = await fetch(modelConfig.apiUrl, {
