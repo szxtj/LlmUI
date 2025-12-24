@@ -135,6 +135,92 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="settings-divider"></div>
+
+                    <!-- Agent 管理 -->
+                    <div class="settings-item agent-settings">
+                        <div class="settings-label">
+                            <h4>Agent 管理</h4>
+                            <p>将“提示词 + 知识库”都配置在 Agent 下；每个对话可绑定一个 Agent</p>
+                        </div>
+                        <div class="agent-manager">
+                            <div class="config-group" style="margin-bottom: 12px;">
+                                <label>当前对话 Agent</label>
+                                <div class="custom-select-wrapper" style="margin-top: 8px;">
+                                    <div class="custom-select" id="customChatAgentSelect">
+                                        <div class="custom-select-trigger">
+                                            <span id="chatAgentSelectText">默认</span>
+                                            <svg class="select-arrow" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                                                <path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                        </div>
+                                        <div class="custom-options" id="chatAgentOptions">
+                                            <!-- 选项由 agent-manager.js 动态渲染 -->
+                                        </div>
+                                    </div>
+                                    <select id="chatAgentSelect" class="config-input" style="display: none;"></select>
+                                </div>
+                            </div>
+
+                            <div class="config-group" style="margin-bottom: 12px;">
+                                <label>Agent 名称</label>
+                                <input type="text" id="agentNameInput" class="config-input" placeholder="例如：数据分析助手 / 需求文档助手">
+                            </div>
+
+                            <div class="settings-divider" style="margin: 12px 0;"></div>
+
+                            <div class="config-group" style="margin-bottom: 12px;">
+                                <label>普通对话模式（Chat）</label>
+                                <textarea id="agentChatSystemPrompt" class="config-input" rows="6" placeholder="普通对话的 system prompt（留空表示不额外注入）"></textarea>
+                                <label class="checkbox-label" style="margin-top: 8px;">
+                                    <input type="checkbox" id="agentChatUseKbToggle" checked>
+                                    <span>该模式启用知识库检索（KB RAG）</span>
+                                </label>
+                            </div>
+
+                            <div class="settings-divider" style="margin: 12px 0;"></div>
+
+                            <div class="config-group" style="margin-bottom: 12px;">
+                                <label>Text2SQL 模式</label>
+                                <textarea id="agentT2sSqlSystemPrompt" class="config-input" rows="3" placeholder="Text2SQL：生成 SQL（system prompt）"></textarea>
+                                <textarea id="agentT2sFixSystemPrompt" class="config-input" rows="3" style="margin-top: 8px;" placeholder="Text2SQL：修复 SQL（system prompt）"></textarea>
+                                <textarea id="agentT2sAnalysisSystemPrompt" class="config-input" rows="3" style="margin-top: 8px;" placeholder="Text2SQL：结果分析（system prompt）"></textarea>
+                                <label class="checkbox-label" style="margin-top: 8px;">
+                                    <input type="checkbox" id="agentT2sUseKbToggle" checked>
+                                    <span>该模式启用知识库检索（KB RAG）</span>
+                                </label>
+                            </div>
+
+                            <div class="settings-divider" style="margin: 12px 0;"></div>
+
+                            <div class="config-group" style="margin-bottom: 12px;">
+                                <label>该 Agent 的知识库</label>
+                                <textarea id="agentKbPasteInput" class="config-input" rows="5" placeholder="粘贴知识库文本，点击导入后加入该 Agent 的知识库"></textarea>
+                                <div class="form-actions" style="padding-top: 0; border-top: none; margin-top: 8px;">
+                                    <button type="button" id="agentKbImportPasteBtn" class="confirm-btn">导入</button>
+                                </div>
+                                <input type="file" id="agentKbFileInput" class="config-input" style="margin-top: 8px;" accept=".txt,.md,text/plain,text/markdown" multiple>
+                                <div class="form-actions" style="padding-top: 0; border-top: none; margin-top: 8px;">
+                                    <button type="button" id="agentKbRebuildIndexBtn" class="cancel-btn">重建索引</button>
+                                </div>
+                                <div style="margin-top: 8px;">
+                                    <div id="agentKbList" class="kb-list"></div>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="padding-top: 0; border-top: none;">
+                                <button type="button" id="agentNewBtn" class="cancel-btn">新建 Agent</button>
+                                <button type="button" id="agentDeleteBtn" class="cancel-btn">删除 Agent</button>
+                                <button type="button" id="agentConfirmDeleteBtn" class="confirm-btn" style="display: none;">确认删除</button>
+                                <button type="button" id="agentSaveBtn" class="confirm-btn">保存</button>
+                            </div>
+
+                            <div class="api-key-status" style="margin-top: 8px;">
+                                <span id="agentStatus">未加载</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -250,6 +336,7 @@
     <script src="resource/chart.min.js"></script>
     <script src="storage.js"></script>
     <script src="settings.js"></script>
+    <script src="agent-manager.js"></script>
     <script src="db-rag.js"></script>
     <script src="database.js"></script>
     <script src="renderer.js"></script>

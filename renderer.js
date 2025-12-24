@@ -143,8 +143,32 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
 
     try {
-        // 单轮无上下文：只发送当前这一条用户消息
-        const messagesToSend = [{ role: 'user', content: message }];
+        // Agent 为中心：每个对话绑定 Agent，并由 Agent 决定 Chat 模式提示词与是否启用该 Agent 的知识库
+        if (window.AgentManager && typeof window.AgentManager.init === 'function') {
+            try { await window.AgentManager.init(); } catch { /* ignore */ }
+        }
+
+        let agentId = 'default';
+        try {
+            const chat = await ChatStorage.loadChat(chatIdAtStart);
+            agentId = chat?.agentId || 'default';
+        } catch { /* ignore */ }
+
+        const agentConfig = (window.AgentManager && typeof window.AgentManager.getEffectiveConfig === 'function')
+            ? window.AgentManager.getEffectiveConfig(agentId)
+            : null;
+
+        const systemPrompt = agentConfig?.chat?.systemPrompt ? String(agentConfig.chat.systemPrompt) : '';
+        const useKb = agentConfig?.chat ? (agentConfig.chat.useKb !== false) : true;
+
+        const kbContext = (useKb && window.AgentManager && typeof window.AgentManager.buildKbContext === 'function')
+            ? String(window.AgentManager.buildKbContext(agentId, message) || '')
+            : '';
+
+        const messagesToSend = [];
+        if (systemPrompt.trim()) messagesToSend.push({ role: 'system', content: systemPrompt });
+        if (kbContext.trim()) messagesToSend.push({ role: 'system', content: kbContext });
+        messagesToSend.push({ role: 'user', content: message });
 
         let reader;
         let decoder = new TextDecoder();
@@ -353,7 +377,13 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
                 messageContent.innerHTML = marked.parse(assistantMessage.content);
             }
         } else {
-            assistantMessage.content = '抱歉，发生了错误: ' + error.message;
+            const msg = String(error?.message || '');
+            if (msg.includes('429')) {
+                assistantMessage.content = 'Gemini 返回 429（限流/配额）。请稍后重试，或在设置中切换为本地模型/更换 Gemini 模型，并检查 API Key 的配额与计费状态。';
+                showToast('Gemini 429：限流/配额不足，请稍后重试', 'warning', 4000);
+            } else {
+                assistantMessage.content = '抱歉，发生了错误: ' + msg;
+            }
             if (loadingIndicator) {
                 loadingIndicator.style.display = 'none';
             }
@@ -445,6 +475,9 @@ function showToast(message, type = 'warning', duration = 3000) {
     }, duration);
 }
 
+// 供其他模块复用（例如 agent-manager.js）
+window.showToast = showToast;
+
 // DOM元素将在init函数中初始化
 let chatContainer, messageInput, sendBtn, newChatBtn, chatList, welcomeMessage;
 
@@ -482,6 +515,26 @@ async function init() {
     } catch (error) {
         console.error('Failed to load chat list:', error);
     }
+
+    // Agent 绑定：由 Agent 管理面板触发事件，这里负责落盘到 chat.agentId
+    document.addEventListener('chat-agent-changed', async (e) => {
+        const { chatId, agentId } = e.detail || {};
+        if (!chatId) return;
+
+        try {
+            const chat = await ChatStorage.getChat(chatId);
+            if (!chat) return;
+            chat.agentId = agentId || 'default';
+            await ChatStorage.saveChat(chat);
+
+            // 通知其它模块（如 Agent 面板）刷新当前对话状态
+            try {
+                document.dispatchEvent(new CustomEvent('chat-changed', { detail: { chatId, chat } }));
+            } catch { /* ignore */ }
+        } catch {
+            // ignore
+        }
+    });
 
     // 使用事件委托处理思考内容/提示词/消息操作按钮的点击事件
     chatContainer.addEventListener('click', (e) => {
@@ -930,10 +983,17 @@ async function createNewChat() {
         id: currentChatId,
         title: '新对话',
         messages: [],
+        agentId: 'default',
         createdAt: new Date().toISOString()
     };
 
     await ChatStorage.saveChat(chatItem);
+
+    try {
+        document.dispatchEvent(new CustomEvent('chat-changed', { detail: { chatId: newChatId, chat: chatItem } }));
+    } catch {
+        // ignore
+    }
 
     // 先更新输入框状态
     updateInputState();
@@ -1105,6 +1165,12 @@ async function selectChat(chatId) {
     currentChatId = chatId;
     currentMessages = chat.messages;
     window.currentChatId = chatId;
+
+    try {
+        document.dispatchEvent(new CustomEvent('chat-changed', { detail: { chatId, chat } }));
+    } catch (e) {
+        // ignore
+    }
 
     // 更新对话列表的选中状态
     document.querySelectorAll('.chat-item').forEach(item => {
@@ -1894,7 +1960,7 @@ async function callChatModelOnce(modelConfig, messages, { temperature, max_token
     return result.choices[0].message.content;
 }
 
-async function attemptFixSql({ modelConfig, question, ragPrompt, failedSql, mysqlError, signal }) {
+async function attemptFixSql({ modelConfig, question, ragPrompt, failedSql, mysqlError, fixSystemPrompt, signal }) {
     const fixPrompt = [
         `用户问题：${question}`,
         '',
@@ -1920,10 +1986,10 @@ async function attemptFixSql({ modelConfig, question, ragPrompt, failedSql, mysq
         '4. 不要输出解释文字'
     ].join('\n');
 
-    const messages = [
-        { role: 'system', content: '你是一个专业的 MySQL SQL 修复助手。' },
-        { role: 'user', content: fixPrompt + (ragPrompt || '') }
-    ];
+    const messages = [];
+    const fixSp = fixSystemPrompt && String(fixSystemPrompt).trim() ? String(fixSystemPrompt) : '你是一个专业的 MySQL SQL 修复助手。';
+    messages.push({ role: 'system', content: fixSp });
+    messages.push({ role: 'user', content: fixPrompt + (ragPrompt || '') });
 
     const content = await callChatModelOnce(modelConfig, messages, { temperature: 0.2, max_tokens: 3000 }, signal);
     const extracted = extractSqlFromModelResponse(content);
@@ -1940,7 +2006,7 @@ async function attemptFixSql({ modelConfig, question, ragPrompt, failedSql, mysq
     return normalized;
 }
 
-async function executeSqlWithAutoFix({ sql, sqlType, message, ragPrompt, modelConfig, signal, onStatus }) {
+async function executeSqlWithAutoFix({ sql, sqlType, message, ragPrompt, modelConfig, fixSystemPrompt, signal, onStatus }) {
     let currentSql = sql;
     let lastError = null;
 
@@ -1964,6 +2030,7 @@ async function executeSqlWithAutoFix({ sql, sqlType, message, ragPrompt, modelCo
             ragPrompt,
             failedSql: currentSql,
             mysqlError: lastError,
+            fixSystemPrompt,
             signal
         });
 
@@ -2016,7 +2083,28 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
         const contextInfo = '';
 
             const actionId = generateSqlActionId();
-            const ragPrompt = window.dbManager ? window.dbManager.getAugmentationPromptForQuery(message) : '';
+
+            // Agent 为中心：Text2SQL 的系统提示词与 KB 由 Agent.text2sql 决定
+            if (window.AgentManager && typeof window.AgentManager.init === 'function') {
+                try { await window.AgentManager.init(); } catch { /* ignore */ }
+            }
+
+            let agentId = 'default';
+            try {
+                const chat = await ChatStorage.loadChat(chatIdAtStart);
+                agentId = chat?.agentId || 'default';
+            } catch { /* ignore */ }
+
+            const agentConfig = (window.AgentManager && typeof window.AgentManager.getEffectiveConfig === 'function')
+                ? window.AgentManager.getEffectiveConfig(agentId)
+                : null;
+
+            const dbRagPrompt = window.dbManager ? window.dbManager.getAugmentationPromptForQuery(message) : '';
+            const kbRagPrompt = (agentConfig?.text2sql ? (agentConfig.text2sql.useKb !== false) : true) && window.AgentManager && typeof window.AgentManager.buildKbContext === 'function'
+                ? String(window.AgentManager.buildKbContext(agentId, message) || '')
+                : '';
+
+            const ragPrompt = `${dbRagPrompt || ''}${kbRagPrompt || ''}`;
         
         // 构建生成 SQL 的提示词
         const sqlGenerationPrompt = `${message}${contextInfo}
@@ -2042,16 +2130,16 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
         
         // 生成 SQL
         let sqlContent;
-        const sqlMessages = [
-            { 
-                role: 'system', 
-                content: '你是一个专业的数据库查询助手，精通MySQL语法。'
-            },
-            { 
-                role: 'user', 
-                content: sqlGenerationPrompt + ragPrompt
-            }
-        ];
+        const sqlSystemPrompt = agentConfig?.text2sql?.sqlSystemPrompt ? String(agentConfig.text2sql.sqlSystemPrompt) : '';
+        const fixSystemPrompt = agentConfig?.text2sql?.fixSystemPrompt ? String(agentConfig.text2sql.fixSystemPrompt) : '';
+        const analysisSystemPrompt = agentConfig?.text2sql?.analysisSystemPrompt ? String(agentConfig.text2sql.analysisSystemPrompt) : '';
+
+        const sqlMessages = [];
+        sqlMessages.push({
+            role: 'system',
+            content: sqlSystemPrompt.trim() ? sqlSystemPrompt : '你是一个专业的数据库查询助手，精通MySQL语法。'
+        });
+        sqlMessages.push({ role: 'user', content: sqlGenerationPrompt + ragPrompt });
         
         if (modelConfig.provider === 'gemini') {
             // 使用 Gemini API
@@ -2280,6 +2368,7 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
                 message,
                 ragPrompt,
                 modelConfig,
+                fixSystemPrompt,
                 signal: currentAbortController.signal,
                 onStatus: (text) => {
                     const span = statusElement ? statusElement.querySelector('span') : null;
@@ -2445,10 +2534,12 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         
         // 发送分析请求
         let analysisReader;
-        const analysisMessages = [
-            { role: 'system', content: '你是一个数据分析助手。' },
-            { role: 'user', content: analysisPrompt }
-        ];
+        const analysisMessages = [];
+        analysisMessages.push({
+            role: 'system',
+            content: analysisSystemPrompt && analysisSystemPrompt.trim() ? analysisSystemPrompt : '你是一个数据分析助手。'
+        });
+        analysisMessages.push({ role: 'user', content: analysisPrompt });
         
         if (modelConfig.provider === 'gemini') {
             // 使用 Gemini API

@@ -107,12 +107,40 @@ ipcMain.handle('db-get-sample-data', async (event, limit) => {
 });
 
 // Gemini API 相关处理
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function isRateLimit429(err) {
+  if (!err) return false;
+  if (err.status === 429) return true;
+  if (err.code === 429) return true;
+  const msg = String(err.message || '');
+  return /\b429\b/.test(msg);
+}
+
+async function withRateLimitRetry(fn, { maxAttempts = 3, baseDelayMs = 800 } = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (!isRateLimit429(err) || attempt === maxAttempts) throw err;
+      const backoff = baseDelayMs * Math.pow(2, attempt - 1);
+      const jitter = Math.floor(Math.random() * 200);
+      await sleep(backoff + jitter);
+    }
+  }
+  throw lastError;
+}
+
 ipcMain.handle('gemini-chat', async (event, messages, options) => {
   try {
     if (!geminiHandler.isInitialized()) {
       throw new Error('Gemini API not initialized. Please configure API Key in settings.');
     }
-    return await geminiHandler.chat(messages, options);
+    return await withRateLimitRetry(() => geminiHandler.chat(messages, options));
   } catch (error) {
     console.error('Gemini chat error:', error);
     throw error;
@@ -124,15 +152,17 @@ ipcMain.handle('gemini-chat-stream', async (event, messages, options) => {
     if (!geminiHandler.isInitialized()) {
       throw new Error('Gemini API not initialized. Please configure API Key in settings.');
     }
-    
-    const stream = await geminiHandler.chatStream(messages, options);
-    const chunks = [];
-    
-    for await (const chunk of stream) {
-      chunks.push(chunk);
-    }
-    
-    return chunks;
+
+    return await withRateLimitRetry(async () => {
+      const stream = await geminiHandler.chatStream(messages, options);
+      const chunks = [];
+
+      for await (const chunk of stream) {
+        chunks.push(chunk);
+      }
+
+      return chunks;
+    });
   } catch (error) {
     console.error('Gemini chat stream error:', error);
     throw error;
@@ -175,6 +205,14 @@ ipcMain.handle('storage-load-settings', async () => {
 
 ipcMain.handle('storage-save-settings', async (event, settings) => {
   return storageHandler.saveSettings(settings);
+});
+
+ipcMain.handle('storage-load-agents', async () => {
+  return storageHandler.loadAgents();
+});
+
+ipcMain.handle('storage-save-agents', async (event, agents) => {
+  return storageHandler.saveAgents(agents);
 });
 
 ipcMain.handle('storage-migrate', async (event, type, data) => {

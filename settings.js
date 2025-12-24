@@ -12,7 +12,7 @@ class SettingsManager {
                 },
                 // Gemini 配置
                 gemini: {
-                    model: 'gemini-3-flash-preview',  // 默认模型
+                    model: 'gemini-2.5-flash',  // 默认模型
                     apiKey: ''
                 }
             }
@@ -73,7 +73,7 @@ class SettingsManager {
         // 确保 Gemini 节点存在
         if (!this.settings.models.gemini) {
             this.settings.models.gemini = {
-                model: 'gemini-3-flash-preview',
+                model: 'gemini-2.5-flash',
                 apiKey: ''
             };
         }
@@ -447,6 +447,13 @@ class SettingsManager {
 
             // 更新提供商可见性和 Gemini 状态
             this.updateProviderVisibility();
+
+            // 通知其他模块（Agent/KB/Prompt）同步当前对话绑定
+            try {
+                document.dispatchEvent(new CustomEvent('settings-modal-opened'));
+            } catch (e) {
+                // ignore
+            }
         }
     }
 

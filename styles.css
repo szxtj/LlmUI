@@ -2920,6 +2920,13 @@ input[type="number"] {
     background: var(--glass-bg);
 }
 
+/* Agent 删除按钮：视觉禁用但可点击触发提示 */
+.cancel-btn.disabled,
+.cancel-btn[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 /* 测试连接按钮 */
 .test-btn {
     background: var(--glass-bg);
@@ -3226,6 +3233,21 @@ input[type="number"] {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-xl);
+}
+
+/* Agent 管理：标题在上，内容在下 */
+.settings-item.agent-settings {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+}
+
+.settings-item.agent-settings .settings-label {
+    width: 100%;
+}
+
+.settings-item.agent-settings .agent-manager {
+    max-width: 100%;
 }
 
 .settings-item:has(.radio-group),
@@ -3987,6 +4009,99 @@ body.light-mode input.default-value {
 /* ===== Gemini Configuration ===== */
 .gemini-config {
     margin-top: 12px;
+}
+
+/* Prompt manager (settings) */
+.prompt-manager {
+    width: 100%;
+    min-width: 320px;
+    max-width: 420px;
+}
+
+/* Knowledge base manager (settings) */
+.kb-manager {
+    width: 100%;
+    min-width: 320px;
+    max-width: 520px;
+}
+
+.kb-manager textarea.config-input {
+    resize: vertical;
+    min-height: 120px;
+}
+
+.kb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 260px;
+    overflow: auto;
+    padding-right: 4px;
+}
+
+.kb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    background: var(--glass-bg);
+}
+
+.kb-item-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.kb-item-title strong {
+    font-size: 13px;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kb-item-title span {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.kb-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.kb-item-actions .cancel-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+/* Agent manager (settings) */
+.agent-manager {
+    width: 100%;
+    min-width: 320px;
+    max-width: 520px;
+}
+
+.agent-manager textarea.config-input {
+    resize: vertical;
+    min-height: 160px;
+}
+
+.prompt-settings .config-input {
+    width: 100%;
+}
+
+.prompt-settings textarea.config-input {
+    resize: vertical;
+    min-height: 160px;
 }
 
 /* Message actions (icon buttons) */

@@ -35,5 +35,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearAllChats: () => ipcRenderer.invoke('storage-clear-all-chats'),
   loadSettings: () => ipcRenderer.invoke('storage-load-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('storage-save-settings', settings),
+  loadAgents: () => ipcRenderer.invoke('storage-load-agents'),
+  saveAgents: (agents) => ipcRenderer.invoke('storage-save-agents', agents),
   migrateStorage: (type, data) => ipcRenderer.invoke('storage-migrate', type, data)
 });

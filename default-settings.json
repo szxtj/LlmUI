@@ -1,0 +1,13 @@
+{
+  "darkMode": true,
+  "modelProvider": "gemini",
+  "models": {
+    "local": {
+      "apiUrl": "http://127.0.0.1:5000/v1/chat/completions"
+    },
+    "gemini": {
+      "model": "gemini-2.5-flash",
+      "apiKey": ""
+    }
+  }
+}

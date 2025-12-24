@@ -33,6 +33,11 @@ class StorageHandler {
         return path.join(this.storagePath, 'settings.json');
     }
 
+    // Agent 配置文件路径
+    getAgentsFilePath() {
+        return path.join(this.storagePath, 'agents.json');
+    }
+
     // 从文件读取数据
     readFromFile(filePath, defaultValue = null) {
         try {
@@ -135,11 +140,36 @@ class StorageHandler {
 
     // 设置相关操作
     loadSettings() {
-        return this.readFromFile(this.getSettingsFilePath(), null);
+        const settingsPath = this.getSettingsFilePath();
+        const existing = this.readFromFile(settingsPath, null);
+        if (existing) return existing;
+
+        // 首次启动：从随应用打包的默认配置引导生成 settings.json
+        try {
+            const defaultPath = path.join(__dirname, 'default-settings.json');
+            const defaults = this.readFromFile(defaultPath, null);
+            if (defaults) {
+                this.writeToFile(settingsPath, defaults);
+                return defaults;
+            }
+        } catch (e) {
+            // ignore
+        }
+
+        return null;
     }
 
     saveSettings(settings) {
         return this.writeToFile(this.getSettingsFilePath(), settings);
+    }
+
+    // Agent 相关操作
+    loadAgents() {
+        return this.readFromFile(this.getAgentsFilePath(), null);
+    }
+
+    saveAgents(agents) {
+        return this.writeToFile(this.getAgentsFilePath(), agents);
     }
 
     // 迁移旧数据
