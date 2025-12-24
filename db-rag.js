@@ -14,6 +14,7 @@
             this._docFreq = new Map(); // term -> df
             this._avgDocLen = 0;
             this._builtFor = null; // { host, database } 仅用于调试/缓存判断
+            this._schemaInfo = null;
 
             // BM25 参数
             this._k1 = 1.5;
@@ -27,12 +28,33 @@
         tokenize(text) {
             if (!text) return [];
 
-            const normalized = String(text).toLowerCase();
+            const raw = String(text);
+            const normalized = raw.toLowerCase();
 
             // 英文/数字/下划线：按词
             const wordTokens = normalized
                 .split(/[^a-z0-9_]+/g)
                 .filter(Boolean);
+
+            // 额外：识别符拆分（snake_case + camelCase），提升字段/表名匹配
+            const idTokens = [];
+            const identifiers = raw.match(/[A-Za-z][A-Za-z0-9_]*/g) || [];
+            for (const id of identifiers) {
+                const full = id.toLowerCase();
+                idTokens.push(full);
+
+                // snake_case
+                for (const part of full.split('_')) {
+                    if (part) idTokens.push(part);
+                }
+
+                // camelCase / PascalCase（保留原始大小写进行分割）
+                const camelParts = id.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/\s+/g);
+                for (const p of camelParts) {
+                    const t = p.toLowerCase();
+                    if (t) idTokens.push(t);
+                }
+            }
 
             // 中文：按单字（简单但有效，避免引入分词库）
             const cjkTokens = [];
@@ -42,7 +64,7 @@
                 }
             }
 
-            return [...wordTokens, ...cjkTokens];
+            return [...wordTokens, ...idTokens, ...cjkTokens];
         }
 
         /**
@@ -58,6 +80,8 @@
 
             const schemaInfo = databaseInfo.schemaInfo;
             const sampleData = databaseInfo.sampleData || null;
+
+            this._schemaInfo = schemaInfo;
 
             this._builtFor = databaseInfo.connectionInfo
                 ? { host: databaseInfo.connectionInfo.host, database: databaseInfo.connectionInfo.database }
@@ -144,6 +168,28 @@
             return { success: true, docCount: docs.length };
         }
 
+        _buildSchemaOverview({ maxTables = 30, maxColsPerTable = 20, maxChars = 6000 } = {}) {
+            const schema = this._schemaInfo;
+            if (!schema || !Array.isArray(schema.tables)) return '';
+
+            const tables = schema.tables.slice(0, maxTables);
+            let md = `\n\n【MySQL数据库（Schema概览）】${schema.database || ''}\n`;
+            md += '说明：RAG 未检索到足够相关片段时，提供精简的全库结构概览，便于模型生成正确 SQL。\n\n';
+
+            for (const table of tables) {
+                const cols = Array.isArray(table.columns) ? table.columns.slice(0, maxColsPerTable) : [];
+                const colText = cols.map(c => c.name).filter(Boolean).join(', ');
+                md += `- ${table.name}: ${colText}${(Array.isArray(table.columns) && table.columns.length > maxColsPerTable) ? ' ...' : ''}\n`;
+
+                if (md.length > maxChars) {
+                    md += '\n（已截断：schema 过长）\n';
+                    break;
+                }
+            }
+
+            return md;
+        }
+
         _idf(term) {
             const N = this._docs.length || 1;
             const df = this._docFreq.get(term) || 0;
@@ -199,8 +245,20 @@
             const topK = options.topK ?? 6;
             const results = this.search(query, { topK });
 
+            // 兜底：若检索为空，或相关性很弱，则返回 schema 概览，避免“完全没信息”
             if (!results.length) {
-                return '';
+                return this._buildSchemaOverview();
+            }
+
+            const bestScore = results[0]?.score ?? 0;
+            if (bestScore < 0.6) {
+                // 仍返回检索片段，但附带 schema 概览作为补充
+                const fallback = this._buildSchemaOverview();
+                if (fallback) {
+                    // 先给检索片段，后补全局概览
+                    // 注意：后面会继续构造 md；这里先留着最后拼接
+                    options._schemaFallback = fallback;
+                }
             }
 
             // 按表聚合，优先把 table doc 放在前面
@@ -232,6 +290,10 @@
                     md += `样例数据：\n\n`;
                     md += '```\n' + sampleDoc.doc.text.trim() + '\n```\n\n';
                 }
+            }
+
+            if (options._schemaFallback) {
+                md += options._schemaFallback;
             }
 
             return md;

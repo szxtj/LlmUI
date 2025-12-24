@@ -5,6 +5,417 @@ let currentMessages = [];
 let isStreaming = false;
 let currentAbortController = null;
 
+// 用户消息删除二次确认（与左侧对话列表确认逻辑一致）
+const messageDeleteConfirmTimers = new WeakMap();
+
+function resetAllMessageDeleteConfirmations() {
+    if (!chatContainer) return;
+    chatContainer.querySelectorAll('.message.user.confirming-delete').forEach(el => {
+        el.classList.remove('confirming-delete');
+        const t = messageDeleteConfirmTimers.get(el);
+        if (t) {
+            clearTimeout(t);
+            messageDeleteConfirmTimers.delete(el);
+        }
+    });
+}
+
+function showUserMessageDeleteConfirmation(messageEl) {
+    if (!messageEl) return;
+
+    resetAllMessageDeleteConfirmations();
+    messageEl.classList.add('confirming-delete');
+
+    const timeoutId = setTimeout(() => {
+        if (messageEl.classList.contains('confirming-delete')) {
+            messageEl.classList.remove('confirming-delete');
+        }
+        messageDeleteConfirmTimers.delete(messageEl);
+    }, 3000);
+
+    messageDeleteConfirmTimers.set(messageEl, timeoutId);
+}
+
+function createAssistantActionBarHtml() {
+    return `
+        <div class="message-actions" data-role="assistant-actions">
+            <button class="message-action-btn assistant-action-copy" type="button" title="复制">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </button>
+            <button class="message-action-btn assistant-action-retry" type="button" title="重试">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="1 4 1 10 7 10"></polyline>
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+            </button>
+        </div>
+    `;
+}
+
+function createUserActionBarHtml() {
+    return `
+        <div class="message-actions" data-role="user-actions">
+            <button class="message-action-btn user-action-copy" type="button" title="复制问题">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </button>
+            <button class="message-action-btn user-action-delete" type="button" title="删除问答">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"></path>
+                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+            </button>
+                <button class="message-action-btn user-action-confirm-delete" type="button" title="确认删除">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </button>
+        </div>
+    `;
+}
+
+function computeDeleteRangeFromUserIndex(messages, userIndex) {
+    if (!Array.isArray(messages) || !Number.isFinite(userIndex) || userIndex < 0 || userIndex >= messages.length) {
+        return null;
+    }
+    if (!messages[userIndex] || messages[userIndex].role !== 'user') return null;
+
+    let end = userIndex + 1;
+    while (end < messages.length && messages[end] && messages[end].role === 'assistant') {
+        end += 1;
+    }
+    return { start: userIndex, end };
+}
+
+async function persistCurrentChatMessages() {
+    if (!currentChatId) return;
+    const chat = await ChatStorage.getChat(currentChatId);
+    if (!chat) return;
+
+    const firstUser = Array.isArray(currentMessages)
+        ? currentMessages.find(m => m && m.role === 'user')
+        : null;
+    const titleBase = firstUser ? (firstUser.originalContent || firstUser.content || '') : '';
+
+    await ChatStorage.saveChat({
+        ...chat,
+        messages: [...currentMessages],
+        title: titleBase
+            ? (titleBase.substring(0, 50) + (titleBase.length > 50 ? '...' : ''))
+            : chat.title
+    });
+}
+
+function getAssistantMessageCopyText(content) {
+    if (!content) return '';
+    // 去掉内部标记（用于定位/更新），不影响用户复制体验
+    return String(content).replace(/<!--\s*sql_action_id:[^>]*-->/g, '').trim();
+}
+
+async function copyTextToClipboard(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        showToast('已复制到剪贴板', 'info', 2000);
+    } catch (e) {
+        showToast('复制失败', 'warning', 2000);
+    }
+}
+
+function updateUserPromptUI({ chatId, userMessageIndex, schemaPrompt }) {
+    if (!chatId || !Number.isFinite(userMessageIndex)) return;
+    const selector = `.message.user[data-chat-id="${CSS.escape(String(chatId))}"][data-message-index="${CSS.escape(String(userMessageIndex))}"] .prompt-content pre`;
+    const pre = chatContainer ? chatContainer.querySelector(selector) : null;
+    if (pre) {
+        pre.textContent = schemaPrompt || '';
+    }
+}
+
+async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistantMessage, assistantMessageIndex, modelConfig }) {
+    const messageText = messageDiv.querySelector('.message-text');
+    const messageContent = messageDiv.querySelector('.message-text-content');
+    const loadingIndicator = messageDiv.querySelector('.loading-indicator');
+
+    try {
+        // 单轮无上下文：只发送当前这一条用户消息
+        const messagesToSend = [{ role: 'user', content: message }];
+
+        let reader;
+        let decoder = new TextDecoder();
+        let buffer = '';
+
+        if (modelConfig.provider === 'gemini') {
+            const geminiOptions = {
+                model: modelConfig.model,
+                temperature: 0.7,
+                max_tokens: 6000,
+                stream: true,
+            };
+
+            const chunks = await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
+            let chunkIndex = 0;
+            reader = {
+                read: async () => {
+                    if (chunkIndex < chunks.length) {
+                        const chunk = chunks[chunkIndex++];
+                        return { done: false, value: new TextEncoder().encode(chunk) };
+                    }
+                    return { done: true };
+                }
+            };
+        } else {
+            const response = await fetch(modelConfig.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: modelConfig.model,
+                    messages: messagesToSend,
+                    stream: true,
+                    temperature: 0.7,
+                    max_tokens: 6000
+                }),
+                signal: currentAbortController.signal
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            reader = response.body.getReader();
+        }
+
+        // 状态管理
+        let hasThinkTag = false;
+        let thinkingStartTime = null;
+        let thinkingElement = null;
+        let isInThinking = false;
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            if (currentChatId !== chatIdAtStart) {
+                break;
+            }
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    const data = line.slice(6);
+                    if (data === '[DONE]') continue;
+
+                    try {
+                        const parsed = JSON.parse(data);
+                        const delta = parsed.choices?.[0]?.delta?.content;
+                        if (!delta) continue;
+
+                        assistantMessage.content += delta;
+
+                        // 检测思考标签开始
+                        if (!hasThinkTag && (assistantMessage.content.includes('<think>') || assistantMessage.content.includes('<thinking>'))) {
+                            hasThinkTag = true;
+                            isInThinking = true;
+                            thinkingStartTime = Date.now();
+
+                            if (loadingIndicator) {
+                                loadingIndicator.style.display = 'none';
+                            }
+                            if (messageContent) {
+                                messageContent.innerHTML = '';
+                                thinkingElement = document.createElement('div');
+                                thinkingElement.className = 'thinking-container thinking-active';
+                                thinkingElement.innerHTML = `
+                                    <button class="thinking-toggle">
+                                        <span class="thinking-indicator"></span>
+                                        <span>Thinking...</span>
+                                        <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="6 9 12 15 18 9"></polyline>
+                                        </svg>
+                                    </button>
+                                    <div class="thinking-content"></div>
+                                `;
+                                messageContent.appendChild(thinkingElement);
+                            }
+                        }
+
+                        // 实时更新思考内容
+                        if (hasThinkTag && isInThinking && thinkingElement) {
+                            const thinkTagPattern = /<(?:think|thinking)>([\s\S]*?)$/;
+                            const currentMatch = assistantMessage.content.match(thinkTagPattern);
+                            if (currentMatch) {
+                                const currentThinkingContent = currentMatch[1];
+                                const contentDiv = thinkingElement.querySelector('.thinking-content');
+                                if (contentDiv) {
+                                    contentDiv.innerHTML = marked.parse(currentThinkingContent);
+                                }
+                            }
+                        }
+
+                        // 检测思考标签结束
+                        if (isInThinking && (assistantMessage.content.includes('</think>') || assistantMessage.content.includes('</thinking>'))) {
+                            isInThinking = false;
+                            const duration = ((Date.now() - thinkingStartTime) / 1000).toFixed(1);
+                            const thinkEndTag = assistantMessage.content.includes('</think>') ? '</think>' : '</thinking>';
+                            const insertPos = assistantMessage.content.indexOf(thinkEndTag);
+                            if (insertPos !== -1) {
+                                assistantMessage.content =
+                                    assistantMessage.content.slice(0, insertPos) +
+                                    `<!-- duration: ${duration}s -->` +
+                                    assistantMessage.content.slice(insertPos);
+                            }
+
+                            if (thinkingElement) {
+                                thinkingElement.classList.remove('thinking-active');
+                                thinkingElement.querySelector('.thinking-toggle').innerHTML = `
+                                    <svg class="thinking-complete" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                    <span>思考完成 (${duration}s)</span>
+                                    <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                `;
+                            }
+
+                            const resultDiv = document.createElement('div');
+                            resultDiv.className = 'message-result';
+                            if (messageContent) messageContent.appendChild(resultDiv);
+                        }
+
+                        // 显示结果内容（思考结束后）
+                        if (hasThinkTag && !isInThinking) {
+                            const thinkEndMatch = assistantMessage.content.match(/<\/(?:think|thinking)>/);
+                            if (thinkEndMatch) {
+                                const thinkEnd = assistantMessage.content.indexOf(thinkEndMatch[0]);
+                                const resultContent = assistantMessage.content.substring(thinkEnd + thinkEndMatch[0].length);
+                                const resultDiv = messageContent ? messageContent.querySelector('.message-result') : null;
+                                if (resultDiv) {
+                                    resultDiv.innerHTML = marked.parse(resultContent);
+                                }
+                            }
+                        }
+
+                        // 没有思考标签时直接显示
+                        if (!hasThinkTag) {
+                            if (loadingIndicator && assistantMessage.content.trim()) {
+                                loadingIndicator.style.display = 'none';
+                            }
+                            const chartProcessedContent = renderChartFromContent(assistantMessage.content, messageText);
+                            if (messageContent) {
+                                messageContent.innerHTML = marked.parse(chartProcessedContent);
+                            }
+                        }
+                    } catch (e) {
+                        // ignore parse errors
+                    }
+                }
+            }
+
+            scrollToBottomIfNeeded();
+        }
+
+        // 响应完成后，确保思考内容已更新
+        if (hasThinkTag && thinkingElement) {
+            const thinkMatch = assistantMessage.content.match(/<(?:think|thinking)>([\s\S]*?)<!-- duration: [\d.]+s -->[\s\S]*?<\/(?:think|thinking)>/);
+            if (thinkMatch) {
+                const thinkingContent = thinkMatch[1].trim();
+                const contentDiv = thinkingElement.querySelector('.thinking-content');
+                if (contentDiv) {
+                    contentDiv.innerHTML = marked.parse(thinkingContent);
+                }
+            }
+        }
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            if (currentChatId !== chatIdAtStart) {
+                return;
+            }
+            if (assistantMessage.content.trim()) {
+                assistantMessage.content += '\n\n[已中断]';
+            } else {
+                assistantMessage.content = '[已中断]';
+            }
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+            }
+            if (messageContent) {
+                messageContent.innerHTML = marked.parse(assistantMessage.content);
+            }
+        } else {
+            assistantMessage.content = '抱歉，发生了错误: ' + error.message;
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+            }
+            if (messageContent) {
+                messageContent.innerHTML = marked.parse(assistantMessage.content);
+            }
+        }
+    } finally {
+        // 生成完成后保存对话（无论是否切换）
+        const chat = await ChatStorage.getChat(chatIdAtStart);
+        if (chat) {
+            const messagesCopy = [...currentMessages];
+            if (chatIdAtStart !== currentChatId) {
+                const savedChat = await ChatStorage.getChat(chatIdAtStart);
+                if (savedChat) {
+                    const idx = Number.isFinite(assistantMessageIndex) ? assistantMessageIndex : NaN;
+                    let updated = false;
+
+                    if (Number.isFinite(idx) && idx >= 0 && idx < savedChat.messages.length) {
+                        const target = savedChat.messages[idx];
+                        if (target && target.role === 'assistant') {
+                            target.content = assistantMessage.content;
+                            updated = true;
+                        }
+                    }
+
+                    if (!updated) {
+                        for (let i = savedChat.messages.length - 1; i >= 0; i--) {
+                            if (savedChat.messages[i] && savedChat.messages[i].role === 'assistant') {
+                                savedChat.messages[i].content = assistantMessage.content;
+                                break;
+                            }
+                        }
+                    }
+
+                    chat.messages = savedChat.messages;
+                }
+            } else {
+                chat.messages = messagesCopy;
+            }
+
+            await ChatStorage.saveChat({
+                ...chat,
+                messages: chat.messages,
+                title: chat.messages.length > 0 && chat.messages[0].role === 'user'
+                    ? (chat.messages[0].originalContent || chat.messages[0].content).substring(0, 50) + '...'
+                    : chat.title
+            });
+
+            if (currentChatId === chatIdAtStart) {
+                isStreaming = false;
+                updateInputState();
+                await loadChatList();
+            }
+        }
+
+        if (currentChatId === chatIdAtStart && currentAbortController) {
+            currentAbortController = null;
+        }
+    }
+}
+
 // 停止生成功能
 function stopGeneration() {
     if (currentAbortController) {
@@ -72,8 +483,250 @@ async function init() {
         console.error('Failed to load chat list:', error);
     }
 
-    // 使用事件委托处理思考内容和提示词的点击事件
+    // 使用事件委托处理思考内容/提示词/消息操作按钮的点击事件
     chatContainer.addEventListener('click', (e) => {
+        // 用户消息：复制
+        const userCopyBtn = e.target.closest('.user-action-copy');
+        if (userCopyBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const msgEl = userCopyBtn.closest('.message.user');
+            const messageIndex = msgEl ? Number(msgEl.dataset.messageIndex) : NaN;
+            const chatId = msgEl ? msgEl.dataset.chatId : null;
+
+            if (!msgEl || !chatId || Number.isNaN(messageIndex)) {
+                showToast('无法定位要复制的问题', 'warning', 2000);
+                return;
+            }
+            if (chatId !== currentChatId) {
+                showToast('仅支持复制当前对话内的消息', 'info', 2000);
+                return;
+            }
+
+            const msg = currentMessages[messageIndex];
+            const text = msg ? (msg.originalContent || msg.content || '') : '';
+            copyTextToClipboard(String(text));
+            return;
+        }
+
+        // 用户消息：删除（进入确认态）
+        const userDeleteBtn = e.target.closest('.user-action-delete');
+        if (userDeleteBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (isStreaming) {
+                showToast('请先停止生成再删除', 'info', 2000);
+                return;
+            }
+
+            const msgEl = userDeleteBtn.closest('.message.user');
+            const chatId = msgEl ? msgEl.dataset.chatId : null;
+            if (!msgEl) {
+                showToast('无法定位要删除的消息', 'warning', 2000);
+                return;
+            }
+            // 当前视图内点击，默认认为是当前对话；若有 chatId 则做一致性校验
+            if (chatId && chatId !== currentChatId) {
+                showToast('仅支持删除当前对话内的消息', 'info', 2000);
+                return;
+            }
+
+            showUserMessageDeleteConfirmation(msgEl);
+            showToast('再次点击对勾确认删除', 'info', 1500);
+            return;
+        }
+
+        // 用户消息：确认删除
+        const userConfirmDeleteBtn = e.target.closest('.user-action-confirm-delete');
+        if (userConfirmDeleteBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (isStreaming) {
+                showToast('请先停止生成再删除', 'info', 2000);
+                return;
+            }
+
+            const msgEl = userConfirmDeleteBtn.closest('.message.user');
+            const userIndex = msgEl ? Number(msgEl.dataset.messageIndex) : NaN;
+            const chatId = msgEl ? msgEl.dataset.chatId : null;
+
+            if (!msgEl || !chatId || Number.isNaN(userIndex)) {
+                showToast('无法定位要删除的消息', 'warning', 2000);
+                return;
+            }
+            if (chatId !== currentChatId) {
+                showToast('仅支持删除当前对话内的消息', 'info', 2000);
+                return;
+            }
+
+            const range = computeDeleteRangeFromUserIndex(currentMessages, userIndex);
+            if (!range) {
+                showToast('删除失败：目标不是用户消息', 'warning', 2000);
+                return;
+            }
+
+            currentMessages.splice(range.start, range.end - range.start);
+            resetAllMessageDeleteConfirmations();
+
+            (async () => {
+                try {
+                    await persistCurrentChatMessages();
+                    renderMessages();
+                    await loadChatList();
+                    if (window.dbManager) {
+                        await window.dbManager.loadDatabaseInfoFromCurrentChat();
+                    }
+                    showToast('已删除', 'info', 2000);
+                } catch (err) {
+                    showToast('删除失败: ' + (err?.message || '未知错误'), 'warning', 3000);
+                }
+            })();
+
+            return;
+        }
+
+        // 助手消息：复制
+        const copyBtn = e.target.closest('.assistant-action-copy');
+        if (copyBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const msgEl = copyBtn.closest('.message.assistant');
+            const messageIndex = msgEl ? Number(msgEl.dataset.messageIndex) : NaN;
+            const chatId = msgEl ? msgEl.dataset.chatId : null;
+
+            if (!msgEl || !chatId || Number.isNaN(messageIndex)) {
+                showToast('无法定位要复制的消息', 'warning', 2000);
+                return;
+            }
+
+            const msg = (chatId === currentChatId) ? currentMessages[messageIndex] : null;
+            const text = msg ? getAssistantMessageCopyText(msg.content) : '';
+            copyTextToClipboard(String(text));
+            return;
+        }
+
+        // 助手消息：重试
+        const retryBtn = e.target.closest('.assistant-action-retry');
+        if (retryBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (!currentChatId) {
+                showToast('请先选择一个对话', 'info', 2000);
+                return;
+            }
+
+            const msgEl = retryBtn.closest('.message.assistant');
+            const messageIndex = msgEl ? Number(msgEl.dataset.messageIndex) : NaN;
+            const chatId = msgEl ? msgEl.dataset.chatId : null;
+
+            if (!msgEl || !chatId || Number.isNaN(messageIndex)) {
+                showToast('无法定位要重试的消息', 'warning', 2000);
+                return;
+            }
+
+            if (chatId !== currentChatId) {
+                showToast('仅支持重试当前对话内的消息', 'info', 2000);
+                return;
+            }
+
+            if (isStreaming) {
+                showToast('请先停止当前生成再重试', 'info', 2000);
+                return;
+            }
+
+            const assistantMsg = currentMessages[messageIndex];
+            if (!assistantMsg || assistantMsg.role !== 'assistant') {
+                showToast('目标不是助手消息', 'warning', 2000);
+                return;
+            }
+
+            // 找到上一条用户消息
+            let userMsg = null;
+            let userMessageIndex = -1;
+            for (let i = messageIndex - 1; i >= 0; i--) {
+                if (currentMessages[i].role === 'user') {
+                    userMsg = currentMessages[i];
+                    userMessageIndex = i;
+                    break;
+                }
+            }
+            if (!userMsg) {
+                showToast('未找到对应的用户提问', 'warning', 2000);
+                return;
+            }
+
+            const userQuestion = userMsg.originalContent || userMsg.content;
+
+            // 重置 UI
+            const loadingIndicator = msgEl.querySelector('.loading-indicator');
+            const contentEl = msgEl.querySelector('.message-text-content');
+            if (contentEl) contentEl.innerHTML = '';
+            if (loadingIndicator) loadingIndicator.style.display = 'inline-block';
+
+            // 重置消息内容
+            assistantMsg.content = '';
+
+            isStreaming = true;
+            currentAbortController = new AbortController();
+            updateInputState();
+
+            const modelConfig = window.settingsManager ?
+                window.settingsManager.getCurrentModelConfig() :
+                { apiUrl: API_URL, model: 'local-model' };
+
+            const isSmartMode = window.dbManager &&
+                window.dbManager.isConnected &&
+                window.settingsManager &&
+                window.settingsManager.isSmartQueryMode() &&
+                userMsg.databaseInfo;
+
+            // smart 模式下，重试时刷新一次 RAG/schemaPrompt 展示（避免仍显示旧检索内容）
+            if (isSmartMode && window.dbManager && typeof window.dbManager.getAugmentationPromptForQuery === 'function') {
+                const refreshedPrompt = window.dbManager.getAugmentationPromptForQuery(userQuestion);
+                if (userMsg.databaseInfo) {
+                    userMsg.databaseInfo.schemaPrompt = refreshedPrompt;
+                }
+                userMsg.content = userQuestion + refreshedPrompt;
+                updateUserPromptUI({ chatId: currentChatId, userMessageIndex, schemaPrompt: refreshedPrompt });
+            }
+
+            (async () => {
+                try {
+                    if (isSmartMode) {
+                        await handleSmartQueryMode(userQuestion, currentChatId, msgEl, { assistantMessageIndex: messageIndex });
+                        if (currentChatId === chatId) {
+                            isStreaming = false;
+                            updateInputState();
+                            await loadChatList();
+                        }
+                        if (currentChatId === chatId && currentAbortController) {
+                            currentAbortController = null;
+                        }
+                    } else {
+                        await streamNormalReply({
+                            message: userQuestion,
+                            chatIdAtStart: currentChatId,
+                            messageDiv: msgEl,
+                            assistantMessage: assistantMsg,
+                            assistantMessageIndex: messageIndex,
+                            modelConfig
+                        });
+                    }
+                } catch (err) {
+                    showToast('重试失败: ' + (err?.message || '未知错误'), 'warning', 3000);
+                    isStreaming = false;
+                    updateInputState();
+                }
+            })();
+
+            return;
+        }
+
         const thinkingToggle = e.target.closest('.thinking-toggle');
         if (thinkingToggle) {
             e.preventDefault();
@@ -83,7 +736,7 @@ async function init() {
                 thinkingContainer.classList.toggle('expanded');
             }
         }
-        
+
         const promptToggle = e.target.closest('.prompt-toggle');
         if (promptToggle) {
             e.preventDefault();
@@ -545,10 +1198,10 @@ function renderMessages() {
         welcomeMessage.style.display = 'none';
     } else {
         welcomeMessage.style.display = 'none';
-        currentMessages.forEach(msg => {
+        currentMessages.forEach((msg, idx) => {
             // 如果是用户消息且有原始内容，显示原始内容
             const displayContent = msg.role === 'user' && msg.originalContent ? msg.originalContent : msg.content;
-            addMessageToUI(msg.role, displayContent, false, msg.databaseInfo);
+            addMessageToUI(msg.role, displayContent, false, msg.databaseInfo, { chatId: currentChatId, messageIndex: idx });
         });
     }
 
@@ -601,6 +1254,11 @@ function createPromptContainer(messageElement, userContent, databaseInfo) {
     `;
     
     messageElement.appendChild(promptDiv);
+
+    // 用户消息操作栏（复制/删除）
+    const actionsWrapper = document.createElement('div');
+    actionsWrapper.innerHTML = createUserActionBarHtml();
+    messageElement.appendChild(actionsWrapper.firstElementChild);
 }
 
 // HTML转义函数
@@ -888,9 +1546,16 @@ function createThinkingElement(thinkingContent) {
     return thinkingDiv;
 }
 
-function addMessageToUI(role, content, isStreaming = false, databaseInfo = null) {
+function addMessageToUI(role, content, isStreaming = false, databaseInfo = null, meta = null) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${role}`;
+
+    if (meta && meta.chatId) {
+        messageDiv.dataset.chatId = meta.chatId;
+    }
+    if (meta && typeof meta.messageIndex === 'number') {
+        messageDiv.dataset.messageIndex = String(meta.messageIndex);
+    }
 
     const avatarClass = role === 'user' ? 'user' : 'assistant';
 
@@ -915,11 +1580,26 @@ function addMessageToUI(role, content, isStreaming = false, databaseInfo = null)
     const messageText = messageDiv.querySelector('.message-text');
 
     if (role === 'assistant' && !isStreaming) {
-        // 处理历史消息中的思考内容
-        processThinkingContent(messageText, content);
+        // 统一助手消息结构（便于复制/重试）
+        messageText.innerHTML = `
+            <span class="loading-indicator" style="display:none"></span>
+            <div class="message-text-content"></div>
+            ${createAssistantActionBarHtml()}
+        `;
+        const contentDiv = messageText.querySelector('.message-text-content');
+        if (contentDiv) {
+            processThinkingContent(contentDiv, content);
+        }
     } else if (role === 'user' && databaseInfo) {
         // 用户消息且有数据库信息，创建可折叠的提示词显示
         createPromptContainer(messageText, content, databaseInfo);
+    } else if (role === 'user') {
+        messageText.innerHTML = `
+            <div class="user-content"></div>
+            ${createUserActionBarHtml()}
+        `;
+        const userContentDiv = messageText.querySelector('.user-content');
+        if (userContentDiv) userContentDiv.textContent = content;
     } else {
         // 用户消息或流式响应中
         messageText.textContent = content;
@@ -969,6 +1649,7 @@ async function sendMessage() {
     }
 
     // 存储消息时包含原始内容和数据库信息
+    const userMessageIndex = currentMessages.length;
     currentMessages.push({ 
         role: 'user', 
         content: userMessage,
@@ -976,20 +1657,25 @@ async function sendMessage() {
         databaseInfo: databaseInfo
     });
     // UI中只显示用户输入的原始消息
-    addMessageToUI('user', message, false, databaseInfo);
+    addMessageToUI('user', message, false, databaseInfo, { chatId: chatIdAtStart, messageIndex: userMessageIndex });
 
     const assistantMessage = { role: 'assistant', content: '' };
     currentMessages.push(assistantMessage);
 
+    const assistantIndex = currentMessages.length - 1;
+
     // 创建助手消息UI - 使用新的方法来处理流式响应
     const messageDiv = document.createElement('div');
     messageDiv.className = 'message assistant';
+    messageDiv.dataset.chatId = chatIdAtStart;
+    messageDiv.dataset.messageIndex = String(assistantIndex);
     messageDiv.innerHTML = `
         <div class="message-content">
             <div class="avatar assistant">AI</div>
             <div class="message-text">
                 <span class="loading-indicator"></span>
                 <div class="message-text-content"></div>
+                ${createAssistantActionBarHtml()}
             </div>
         </div>
     `;
@@ -1018,7 +1704,7 @@ async function sendMessage() {
 
     if (isSmartMode) {
         // 使用 Text2SQL 查询
-        await handleSmartQueryMode(message, chatIdAtStart, messageDiv);
+        await handleSmartQueryMode(message, chatIdAtStart, messageDiv, { assistantMessageIndex: assistantIndex });
         
         // 完成后更新状态
         isStreaming = false;
@@ -1038,303 +1724,7 @@ async function sendMessage() {
         window.settingsManager.getCurrentModelConfig() : 
         { apiUrl: API_URL, model: 'local-model' };
 
-    try {
-        // 构建要发送的消息
-        let messagesToSend;
-        
-        // 包含历史记录
-        // 使用原始内容（如果有的话）以避免发送数据库提示词
-        messagesToSend = currentMessages.slice(0, -1).map(msg => {
-            if (msg.role === 'user' && msg.originalContent) {
-                // 如果有原始内容，使用原始内容
-                return { role: msg.role, content: msg.originalContent };
-            }
-            // 助手消息或没有原始内容的消息，保持原样
-            return { role: msg.role, content: msg.content };
-        });
-        
-        let reader;
-        let decoder = new TextDecoder();
-        let buffer = '';
-        
-        // 检查是否使用 Gemini
-        if (modelConfig.provider === 'gemini') {
-            // 使用 Gemini API
-            const geminiOptions = {
-                model: modelConfig.model,
-                temperature: 0.7,
-                max_tokens: 6000,
-                stream: true,
-            };
-            
-            const chunks = await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
-            
-            // 创建一个模拟的 reader 来处理 Gemini 的响应
-            let chunkIndex = 0;
-            reader = {
-                read: async () => {
-                    if (chunkIndex < chunks.length) {
-                        const chunk = chunks[chunkIndex++];
-                        return { done: false, value: new TextEncoder().encode(chunk) };
-                    }
-                    return { done: true };
-                }
-            };
-        } else {
-            // 使用本地 LLM API
-            const response = await fetch(modelConfig.apiUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: messagesToSend,
-                    stream: true,
-                    temperature: 0.7,
-                    max_tokens: 6000
-                }),
-                signal: currentAbortController.signal
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            reader = response.body.getReader();
-        }
-
-        // console.log('=== 开始接收模型响应 ===');
-        // console.log(`用户消息: ${message}`);
-
-        // 状态管理
-        let hasThinkTag = false;
-        let thinkingStartTime = null;
-        let thinkingElement = null;
-        let isInThinking = false;
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            // 检查是否仍在同一个对话
-            if (currentChatId !== chatIdAtStart) {
-                // console.log('对话已切换，中止当前响应');
-                break;
-            }
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
-            buffer = lines.pop();
-
-            for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                    const data = line.slice(6);
-                    if (data === '[DONE]') continue;
-
-                    try {
-                        const parsed = JSON.parse(data);
-                        const content = parsed.choices?.[0]?.delta?.content;
-                        if (content) {
-                            assistantMessage.content += content;
-
-                            // 检测思考标签开始
-                            if (!hasThinkTag && (assistantMessage.content.includes('<think>') || assistantMessage.content.includes('<thinking>'))) {
-                                hasThinkTag = true;
-                                isInThinking = true;
-                                thinkingStartTime = Date.now();
-
-                                // 隐藏loading，显示思考状态
-                                if (loadingIndicator) {
-                                    loadingIndicator.style.display = 'none';
-                                }
-                                messageContent.innerHTML = '';
-                                thinkingElement = document.createElement('div');
-                                thinkingElement.className = 'thinking-container thinking-active';
-                                thinkingElement.innerHTML = `
-                                    <button class="thinking-toggle">
-                                        <span class="thinking-indicator"></span>
-                                        <span>Thinking...</span>
-                                        <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <polyline points="6 9 12 15 18 9"></polyline>
-                                        </svg>
-                                    </button>
-                                    <div class="thinking-content"></div>
-                                `;
-
-                                // 事件委托已经处理了点击事件，不需要单独绑定
-
-                                messageContent.appendChild(thinkingElement);
-                            }
-
-                            // 实时更新思考内容
-                            if (hasThinkTag && isInThinking && thinkingElement) {
-                                const thinkTagPattern = /<(?:think|thinking)>([\s\S]*?)$/;
-                                const currentMatch = assistantMessage.content.match(thinkTagPattern);
-                                if (currentMatch) {
-                                    const currentThinkingContent = currentMatch[1];
-                                    const contentDiv = thinkingElement.querySelector('.thinking-content');
-                                    if (contentDiv) {
-                                        contentDiv.innerHTML = marked.parse(currentThinkingContent);
-                                    }
-                                }
-                            }
-
-                            // 检测思考标签结束
-                            if (isInThinking && (assistantMessage.content.includes('</think>') || assistantMessage.content.includes('</thinking>'))) {
-                                isInThinking = false;
-
-                                // 更新思考状态为完成
-                                const duration = ((Date.now() - thinkingStartTime) / 1000).toFixed(1);
-
-                                // 在内容中嵌入计时信息
-                                const thinkEndTag = assistantMessage.content.includes('</think>') ? '</think>' : '</thinking>';
-                                const insertPos = assistantMessage.content.indexOf(thinkEndTag);
-                                if (insertPos !== -1) {
-                                    assistantMessage.content =
-                                        assistantMessage.content.slice(0, insertPos) +
-                                        `<!-- duration: ${duration}s -->` +
-                                        assistantMessage.content.slice(insertPos);
-                                }
-
-                                thinkingElement.classList.remove('thinking-active');
-                                thinkingElement.querySelector('.thinking-toggle').innerHTML = `
-                                    <svg class="thinking-complete" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                    <span>思考完成 (${duration}s)</span>
-                                    <svg class="toggle-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="6 9 12 15 18 9"></polyline>
-                                    </svg>
-                                `;
-
-                                // 事件委托已经处理了点击事件，不需要重新绑定
-
-                                // 创建结果区域
-                                const resultDiv = document.createElement('div');
-                                resultDiv.className = 'message-result';
-                                messageContent.appendChild(resultDiv);
-                            }
-
-                            // 显示结果内容（思考结束后）
-                            if (hasThinkTag && !isInThinking) {
-                                const thinkEndMatch = assistantMessage.content.match(/<\/(?:think|thinking)>/);
-                                if (thinkEndMatch) {
-                                    const thinkEnd = assistantMessage.content.indexOf(thinkEndMatch[0]);
-                                    const resultContent = assistantMessage.content.substring(thinkEnd + thinkEndMatch[0].length);
-                                    const resultDiv = messageContent.querySelector('.message-result');
-                                    if (resultDiv) {
-                                        resultDiv.innerHTML = marked.parse(resultContent);
-                                    }
-                                }
-                            }
-
-                            // 没有思考标签时直接显示
-                            if (!hasThinkTag) {
-                                // 首次添加内容时隐藏loading
-                                if (loadingIndicator && assistantMessage.content.trim()) {
-                                    loadingIndicator.style.display = 'none';
-                                }
-                                const chartProcessedContent = renderChartFromContent(assistantMessage.content, messageText);
-                                messageContent.innerHTML = marked.parse(chartProcessedContent);
-                            }
-                        }
-                    } catch (e) {
-                        // console.error('Parse error:', e);
-                    }
-                }
-            }
-
-            scrollToBottomIfNeeded();
-        }
-
-        // console.log('=== 响应接收完成 ===');
-
-        // 响应完成后，确保思考内容已更新
-        if (hasThinkTag && thinkingElement) {
-            const thinkMatch = assistantMessage.content.match(/<(?:think|thinking)>([\s\S]*?)<!-- duration: [\d.]+s -->[\s\S]*?<\/(?:think|thinking)>/);
-            if (thinkMatch) {
-                const thinkingContent = thinkMatch[1].trim();
-
-                // 最终更新思考内容（确保完整）
-                const contentDiv = thinkingElement.querySelector('.thinking-content');
-                if (contentDiv) {
-                    contentDiv.innerHTML = marked.parse(thinkingContent);
-                }
-            }
-        }
-
-    } catch (error) {
-        // 处理中止请求
-        if (error.name === 'AbortError') {
-            // console.log('请求已中止');
-            // 如果对话已切换，不显示错误
-            if (currentChatId !== chatIdAtStart) {
-                return;
-            }
-            // 添加中断提示
-            if (assistantMessage.content.trim()) {
-                assistantMessage.content += '\n\n[已中断]';
-            } else {
-                assistantMessage.content = '[已中断]';
-            }
-            if (loadingIndicator) {
-                loadingIndicator.style.display = 'none';
-            }
-            messageContent.innerHTML = marked.parse(assistantMessage.content);
-        } else {
-            // console.error('Error:', error);
-            assistantMessage.content = '抱歉，发生了错误: ' + error.message;
-            if (loadingIndicator) {
-                loadingIndicator.style.display = 'none';
-            }
-            messageContent.innerHTML = marked.parse(assistantMessage.content);
-        }
-    } finally {
-        // 生成完成
-
-        // 生成完成后保存对话（无论是否切换）
-        const chat = await ChatStorage.getChat(chatIdAtStart);
-        if (chat) {
-            // 更新对话消息
-            const messagesCopy = [...currentMessages];
-            if (chatIdAtStart !== currentChatId) {
-                // 如果已切换对话，从保存的聊天中获取正确的消息列表
-                const savedChat = await ChatStorage.getChat(chatIdAtStart);
-                if (savedChat) {
-                    // 找到对应的助手消息并更新
-                    const lastMessage = savedChat.messages[savedChat.messages.length - 1];
-                    if (lastMessage && lastMessage.role === 'assistant') {
-                        lastMessage.content = assistantMessage.content;
-                    }
-                    chat.messages = savedChat.messages;
-                }
-            } else {
-                chat.messages = messagesCopy;
-            }
-
-            // 保存对话时，确保保留所有字段
-            await ChatStorage.saveChat({
-                ...chat,
-                messages: chat.messages,
-                title: chat.messages.length > 0 && chat.messages[0].role === 'user' 
-                    ? (chat.messages[0].originalContent || chat.messages[0].content).substring(0, 50) + '...'
-                    : chat.title
-            });
-
-            // 如果当前对话，更新UI
-            if (currentChatId === chatIdAtStart) {
-                isStreaming = false;
-                updateInputState();
-                await loadChatList();
-            }
-        }
-
-        // 清除 abort controller
-        if (currentChatId === chatIdAtStart && currentAbortController) {
-            currentAbortController = null;
-        }
-    }
+    await streamNormalReply({ message, chatIdAtStart, messageDiv, assistantMessage, assistantMessageIndex: assistantIndex, modelConfig });
 }
 
 async function exportCurrentChat() {
@@ -1359,10 +1749,250 @@ async function exportCurrentChat() {
 }
 
 // Text2SQL 相关函数
-async function handleSmartQueryMode(message, chatIdAtStart, messageDiv) {
+function generateSqlActionId() {
+    return `sql_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function extractSqlFromModelResponse(text) {
+    if (!text) return null;
+    const raw = String(text).trim();
+
+    // 1) ```sql fenced
+    const fencedSql = raw.match(/```sql\s*\n([\s\S]*?)\n```/i);
+    if (fencedSql && fencedSql[1]) return fencedSql[1].trim();
+
+    // 2) 通用 fenced（模型可能没写 sql 标记）
+    const fencedAny = raw.match(/```\s*\n([\s\S]*?)\n```/);
+    if (fencedAny && fencedAny[1]) return fencedAny[1].trim();
+
+    // 3) 兜底：从首个 DML/SELECT 关键字开始截取，到空行或 fenced 前
+    const m = raw.match(/\b(select|insert|update)\b[\s\S]*/i);
+    if (!m) return null;
+
+    let candidate = m[0];
+    const fencePos = candidate.indexOf('```');
+    if (fencePos !== -1) candidate = candidate.slice(0, fencePos);
+    const blankPos = candidate.indexOf('\n\n');
+    if (blankPos !== -1) candidate = candidate.slice(0, blankPos);
+    return candidate.trim();
+}
+
+function normalizeSql(sql) {
+    if (!sql) return '';
+    return sql.trim().replace(/;\s*$/, '').trim();
+}
+
+function classifySqlType(sql) {
+    const s = normalizeSql(sql).toLowerCase();
+    if (s.startsWith('select')) return 'select';
+    if (s.startsWith('insert')) return 'insert';
+    if (s.startsWith('update')) return 'update';
+    return 'other';
+}
+
+function validateSqlSafety(sql, sqlType) {
+    const normalized = normalizeSql(sql);
+    if (!normalized) return { ok: false, reason: 'SQL 为空' };
+
+    // 禁止多语句（保守：不允许中间出现分号）
+    if (normalized.includes(';')) {
+        return { ok: false, reason: '不允许多语句 SQL（检测到分号）' };
+    }
+
+    // 禁止注释（避免隐藏危险语句）
+    if (/(--\s|\/\*|\*\/|#)/.test(normalized)) {
+        return { ok: false, reason: '不允许 SQL 注释' };
+    }
+
+    // 禁止高危语句/特权操作
+    const forbidden = /(\bdrop\b|\bdelete\b|\btruncate\b|\balter\b|\bcreate\b|\bgrant\b|\brevoke\b|\bcall\b|\bload_file\b|\boutfile\b|\binfile\b|\bshutdown\b|\bkill\b|\block\s+tables\b|\bunlock\s+tables\b|\bset\b|\buse\b)/i;
+    if (forbidden.test(normalized)) {
+        return { ok: false, reason: 'SQL 包含不允许的高危关键字（仅支持 SELECT / INSERT / UPDATE）' };
+    }
+
+    if (!['select', 'insert', 'update'].includes(sqlType)) {
+        return { ok: false, reason: '仅支持 SELECT / INSERT / UPDATE' };
+    }
+
+    if (sqlType === 'update' && !/\bwhere\b/i.test(normalized)) {
+        return { ok: false, reason: 'UPDATE 必须包含 WHERE 条件（避免全表更新）' };
+    }
+
+    return { ok: true };
+}
+
+function constrainSelectSql(sql) {
+    const normalized = normalizeSql(sql);
+    const hasLimit = /\blimit\b/i.test(normalized);
+    if (hasLimit) return { sql: normalized, didAddLimit: false };
+    return { sql: `${normalized} LIMIT 200`, didAddLimit: true };
+}
+
+async function saveAssistantContentForChat({ chatId, actionId, content }) {
+    // 尝试更新当前内存消息（仅当仍处于同一对话）
+    if (currentChatId === chatId && Array.isArray(currentMessages) && currentMessages.length > 0) {
+        if (actionId) {
+            const marker = `sql_action_id:${actionId}`;
+            const idx = currentMessages.findIndex(m => m.role === 'assistant' && typeof m.content === 'string' && m.content.includes(marker));
+            if (idx !== -1 && currentMessages[idx]) {
+                currentMessages[idx].content = content;
+            }
+        } else {
+            // 回退：更新最后一条 assistant
+            for (let i = currentMessages.length - 1; i >= 0; i--) {
+                if (currentMessages[i] && currentMessages[i].role === 'assistant') {
+                    currentMessages[i].content = content;
+                    break;
+                }
+            }
+        }
+    }
+
+    const chat = await ChatStorage.getChat(chatId);
+    if (!chat) return;
+
+    let targetIndex = -1;
+    if (actionId) {
+        const marker = `sql_action_id:${actionId}`;
+        targetIndex = chat.messages.findIndex(m => m.role === 'assistant' && typeof m.content === 'string' && m.content.includes(marker));
+    }
+    if (targetIndex === -1) targetIndex = chat.messages.length - 1;
+
+    if (chat.messages[targetIndex] && chat.messages[targetIndex].role === 'assistant') {
+        chat.messages[targetIndex].content = content;
+        await ChatStorage.saveChat(chat);
+    }
+}
+
+async function callChatModelOnce(modelConfig, messages, { temperature, max_tokens }, signal) {
+    if (modelConfig.provider === 'gemini') {
+        return await window.electronAPI.geminiChat(messages, {
+            model: modelConfig.model,
+            temperature,
+            max_tokens
+        });
+    }
+
+    const response = await fetch(modelConfig.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            model: modelConfig.model,
+            messages,
+            stream: false,
+            temperature,
+            max_tokens
+        }),
+        signal
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const result = await response.json();
+    return result.choices[0].message.content;
+}
+
+async function attemptFixSql({ modelConfig, question, ragPrompt, failedSql, mysqlError, signal }) {
+    const fixPrompt = [
+        `用户问题：${question}`,
+        '',
+        '下面这条 MySQL SQL 执行失败，请你基于错误信息修复 SQL，并确保可执行。',
+        '',
+        '原 SQL：',
+        '```sql',
+        failedSql,
+        '```',
+        '',
+        'MySQL 报错：',
+        '```',
+        mysqlError,
+        '```',
+        '',
+        '重要要求：',
+        '1. 只能输出一条 SQL（单语句），并用三个反引号包围：',
+        '```sql',
+        'SELECT ...',
+        '```',
+        '2. 只允许 SELECT / INSERT / UPDATE，禁止 DELETE / DROP / ALTER / CREATE 等高危操作',
+        '3. UPDATE 必须带 WHERE',
+        '4. 不要输出解释文字'
+    ].join('\n');
+
+    const messages = [
+        { role: 'system', content: '你是一个专业的 MySQL SQL 修复助手。' },
+        { role: 'user', content: fixPrompt + (ragPrompt || '') }
+    ];
+
+    const content = await callChatModelOnce(modelConfig, messages, { temperature: 0.2, max_tokens: 3000 }, signal);
+    const extracted = extractSqlFromModelResponse(content);
+    if (!extracted) return null;
+
+    const normalized = normalizeSql(extracted);
+    const sqlType = classifySqlType(normalized);
+    const safety = validateSqlSafety(normalized, sqlType);
+    if (!safety.ok) return null;
+
+    if (sqlType === 'select') {
+        return constrainSelectSql(normalized).sql;
+    }
+    return normalized;
+}
+
+async function executeSqlWithAutoFix({ sql, sqlType, message, ragPrompt, modelConfig, signal, onStatus }) {
+    let currentSql = sql;
+    let lastError = null;
+
+    const maxAttempts = sqlType === 'select' ? 3 : 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (attempt > 1 && typeof onStatus === 'function') {
+            onStatus('SQL 执行失败，正在尝试自动修复并重试...');
+        }
+
+        const result = await window.electronAPI.executeQuery(currentSql);
+        if (result && result.success) {
+            return { sqlUsed: currentSql, queryResult: result };
+        }
+
+        lastError = (result && result.error) ? result.error : '未知错误';
+        if (attempt >= maxAttempts) break;
+
+        const fixed = await attemptFixSql({
+            modelConfig,
+            question: message,
+            ragPrompt,
+            failedSql: currentSql,
+            mysqlError: lastError,
+            signal
+        });
+
+        if (!fixed) break;
+        // 即便模型返回同一条 SQL，也允许继续一次（有些情况下错误为临时/上下文差异）
+        currentSql = fixed;
+    }
+
+    const err = new Error(lastError || 'SQL 执行失败');
+    err.sql = currentSql;
+    throw err;
+}
+
+async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options = {}) {
     const messageText = messageDiv.querySelector('.message-text');
     const messageContent = messageDiv.querySelector('.message-text-content');
     const loadingIndicator = messageDiv.querySelector('.loading-indicator');
+
+    const idxFromDataset = messageDiv ? Number(messageDiv.dataset.messageIndex) : NaN;
+    const assistantMessageIndex = Number.isFinite(options.assistantMessageIndex)
+        ? options.assistantMessageIndex
+        : (Number.isFinite(idxFromDataset) ? idxFromDataset : (currentMessages.length - 1));
+
+    const getTargetAssistantMessage = () => {
+        const candidate = currentMessages[assistantMessageIndex];
+        if (candidate && candidate.role === 'assistant') return candidate;
+        const fallback = currentMessages[currentMessages.length - 1];
+        return (fallback && fallback.role === 'assistant') ? fallback : candidate;
+    };
     
     try {
         // 第一步：让 AI 生成 SQL 查询
@@ -1382,42 +2012,28 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv) {
         `;
         loadingIndicator.style.display = 'none';
         
-        // 获取上下文（只取最近的一轮对话）
-        let contextInfo = '';
-        if (currentMessages.length >= 2) {
-            // 获取倒数第二条消息（应该是上一个用户消息）
-            const prevUserMsg = currentMessages[currentMessages.length - 2];
-            if (prevUserMsg.role === 'user' && prevUserMsg.originalContent) {
-                // 查找对应的助手回复
-                let prevAssistantMsg = null;
-                for (let i = currentMessages.length - 2; i >= 0; i--) {
-                    if (currentMessages[i].role === 'assistant' && i > currentMessages.indexOf(prevUserMsg)) {
-                        prevAssistantMsg = currentMessages[i];
-                        break;
-                    }
-                }
-                
-                if (prevAssistantMsg && prevAssistantMsg.content.includes('SQL 查询分析')) {
-                    // 提取上一次的查询结果摘要
-                    contextInfo = `\n\n参考上下文：\n上一个问题：${prevUserMsg.originalContent}\n（注意：如果当前问题中的代词可能指向上一个问题的结果，请理解并生成相应的SQL）`;
-                }
-            }
-        }
+        // 单轮无上下文：不引入上一轮问答信息
+        const contextInfo = '';
+
+            const actionId = generateSqlActionId();
+            const ragPrompt = window.dbManager ? window.dbManager.getAugmentationPromptForQuery(message) : '';
         
         // 构建生成 SQL 的提示词
         const sqlGenerationPrompt = `${message}${contextInfo}
 
-请根据用户的问题生成 MySQL SQL 查询语句。
+        请根据用户的问题生成一条 MySQL SQL 语句（可用于查询或写入）。
 
 重要要求：
 1. 只返回 SQL 语句，用三个反引号包围，如：
 \`\`\`sql
-SELECT * FROM users;
+        SELECT * FROM users LIMIT 10;
 \`\`\`
 
-2. 如果问题不明确或需要更多信息，请说明原因，不要生成 SQL。
-3. 确保 SQL 语法正确，符合 MySQL 规范。
-4. 对于可能返回大量数据的查询，请添加合理的 LIMIT 限制。`;
+        2. 只能输出一条 SQL（单语句），不要输出多语句
+        3. 只允许 SELECT / INSERT / UPDATE，禁止 DELETE / DROP / ALTER / CREATE 等高危操作
+        4. UPDATE 必须带 WHERE 条件
+        5. 如果问题不明确或需要更多信息，请说明原因，不要生成 SQL
+        6. 对于可能返回大量数据的 SELECT，请添加合理的 LIMIT 限制`;
         
         // 获取模型配置
         const modelConfig = window.settingsManager ? 
@@ -1433,7 +2049,7 @@ SELECT * FROM users;
             },
             { 
                 role: 'user', 
-                content: sqlGenerationPrompt + (window.dbManager ? window.dbManager.getAugmentationPromptForQuery(message) : '')
+                content: sqlGenerationPrompt + ragPrompt
             }
         ];
         
@@ -1473,16 +2089,16 @@ SELECT * FROM users;
         
         // console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
         
-        // 提取 SQL 语句
-        const sqlMatch = sqlContent.match(/```sql\n([\s\S]*?)\n```/);
-        
-        if (!sqlMatch) {
+        const extractedSql = extractSqlFromModelResponse(sqlContent);
+        if (!extractedSql) {
             // 没有找到 SQL，可能是 AI 需要澄清问题
             messageContent.innerHTML = marked.parse(sqlContent);
             
             // 更新消息内容
-            const assistantMessage = currentMessages[currentMessages.length - 1];
-            assistantMessage.content = sqlContent;
+            const assistantMessage = getTargetAssistantMessage();
+            if (assistantMessage) {
+                assistantMessage.content = `<!-- sql_action_id:${actionId} -->\n${sqlContent}`;
+            }
             
             // 保存对话
             const chat = await ChatStorage.getChat(chatIdAtStart);
@@ -1499,15 +2115,46 @@ SELECT * FROM users;
             
             return;
         }
-        
-        const sql = sqlMatch[1].trim();
+
+        let sql = normalizeSql(extractedSql);
+        const sqlType = classifySqlType(sql);
+        const safety = validateSqlSafety(sql, sqlType);
+        if (!safety.ok) {
+            const warning = `生成的 SQL 不安全或不被允许：${safety.reason}`;
+            messageContent.innerHTML = `${marked.parse(sqlContent)}<div class="sql-error-message">${marked.parse(warning)}</div>`;
+
+            const assistantMessage = getTargetAssistantMessage();
+            if (assistantMessage) {
+                assistantMessage.content = `<!-- sql_action_id:${actionId} -->\n${sqlContent}\n\n${warning}`;
+            }
+
+            const chat = await ChatStorage.getChat(chatIdAtStart);
+            if (chat) {
+                await ChatStorage.saveChat({
+                    ...chat,
+                    messages: [...currentMessages],
+                    title: currentMessages.length > 0 && currentMessages[0].role === 'user'
+                        ? (currentMessages[0].originalContent || currentMessages[0].content).substring(0, 50) + '...'
+                        : chat.title
+                });
+            }
+
+            return;
+        }
+
+        let didAddLimit = false;
+        if (sqlType === 'select') {
+            const constrained = constrainSelectSql(sql);
+            sql = constrained.sql;
+            didAddLimit = constrained.didAddLimit;
+        }
         
         // 显示生成的 SQL
         messageContent.innerHTML = `
             <div class="sql-execution-container">
                 <div class="sql-display">
                     <div class="sql-header">
-                        <span class="sql-label">生成的 SQL 查询：</span>
+                        <span class="sql-label">生成的 SQL：</span>
                         <button class="copy-sql-btn" onclick="copyToClipboard(\`${sql.replace(/`/g, '\\`')}\`)">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -1525,74 +2172,174 @@ SELECT * FROM users;
                             <path d="M9 12l2 2 4-4"/>
                         </svg>
                     </div>
-                    <span>正在执行 SQL 查询...</span>
+                    <span>${sqlType === 'select' ? '正在执行 SQL 查询...' : '此 SQL 将写入数据库，请点击“确认执行”后再执行'}</span>
                 </div>
+                ${didAddLimit ? '<div class="sql-error-message">已自动添加 LIMIT 200 以避免返回过多数据</div>' : ''}
+                ${sqlType === 'select' ? '' : '<div class="sql-actions"><button class="copy-sql-btn confirm-sql-btn">确认执行</button></div>'}
             </div>
         `;
         
-        // 第二步：执行 SQL 查询
-        // console.log('=== Text2SQL: 执行 SQL 查询 ===', sql);
-        
-        let queryResult;
-        let queryError = null;
-        
-        try {
-            queryResult = await window.electronAPI.executeQuery(sql);
-            
-            if (!queryResult.success) {
-                queryError = queryResult.error;
-            }
-        } catch (error) {
-            queryError = error.message;
-        }
-        
         // 更新执行状态
         const statusElement = messageContent.querySelector('.sql-execution-status');
-        
-        if (queryError) {
-            statusElement.innerHTML = `
-                <div class="status-icon error">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                    </svg>
-                </div>
-                <span class="error-text">SQL 执行失败: ${queryError}</span>
-            `;
-            
-            // 尝试让 AI 修正 SQL
-            // console.log('=== Text2SQL: SQL 执行失败，尝试修正 ===');
-            
-            // 这里可以实现重试逻辑
-            // 暂时先返回错误信息
-            const errorMessage = `SQL 查询执行失败：\n\n\`\`\`\n${queryError}\n\`\`\`\n\n请检查查询语句是否正确。`;
-            
-            // 添加错误信息到消息内容
-            messageContent.innerHTML += `<div class="sql-error-message">${marked.parse(errorMessage)}</div>`;
-            
-            // 更新消息
-            const assistantMessage = currentMessages[currentMessages.length - 1];
-            assistantMessage.content = `生成的 SQL：\n\`\`\`sql\n${sql}\n\`\`\`\n\n${errorMessage}`;
-            
-            // 保存对话
+
+        // INSERT/UPDATE：用户确认后才执行
+        if (sqlType === 'insert' || sqlType === 'update') {
+            const assistantMessage = getTargetAssistantMessage();
+            if (assistantMessage) {
+                assistantMessage.content = `### SQL 查询分析\n\n<!-- sql_action_id:${actionId} -->\n\n**生成的 SQL：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**状态：** 等待用户确认执行（${sqlType.toUpperCase()}）`;
+            }
+
+            // 先保存一份完整对话（包含“等待确认”状态）
             const chat = await ChatStorage.getChat(chatIdAtStart);
             if (chat) {
-                // 只更新消息，保持其他字段不变
                 await ChatStorage.saveChat({
                     ...chat,
                     messages: [...currentMessages],
-                    title: currentMessages.length > 0 && currentMessages[0].role === 'user' 
+                    title: currentMessages.length > 0 && currentMessages[0].role === 'user'
                         ? (currentMessages[0].originalContent || currentMessages[0].content).substring(0, 50) + '...'
                         : chat.title
                 });
             }
-            
+
+            const confirmBtn = messageContent.querySelector('.confirm-sql-btn');
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', async () => {
+                    confirmBtn.disabled = true;
+                    if (statusElement) {
+                        statusElement.innerHTML = `
+                            <div class="status-icon">
+                                <svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    <path d="M12 8v4l2 2"/>
+                                </svg>
+                            </div>
+                            <span>正在执行写入 SQL...</span>
+                        `;
+                    }
+
+                    try {
+                        const execResult = await window.electronAPI.executeQuery(sql);
+                        if (!execResult || !execResult.success) {
+                            throw new Error(execResult?.error || 'SQL 执行失败');
+                        }
+
+                        const ok = execResult.ok || {};
+                        const okSummary = `影响行数: ${ok.affectedRows ?? 0}`
+                            + (ok.insertId ? `，insertId: ${ok.insertId}` : '')
+                            + (ok.changedRows !== undefined ? `，changedRows: ${ok.changedRows}` : '');
+
+                        if (statusElement) {
+                            statusElement.innerHTML = `
+                                <div class="status-icon success">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                </div>
+                                <span class="success-text">执行成功（${okSummary}）</span>
+                            `;
+                        }
+
+                        await saveAssistantContentForChat({
+                            chatId: chatIdAtStart,
+                            actionId,
+                            content: `### SQL 查询分析\n\n<!-- sql_action_id:${actionId} -->\n\n**生成的 SQL：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**执行结果：** ${okSummary}`
+                        });
+                    } catch (e) {
+                        if (statusElement) {
+                            statusElement.innerHTML = `
+                                <div class="status-icon error">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                    </svg>
+                                </div>
+                                <span class="error-text">SQL 执行失败: ${e.message}</span>
+                            `;
+                        }
+
+                        await saveAssistantContentForChat({
+                            chatId: chatIdAtStart,
+                            actionId,
+                            content: `### SQL 查询分析\n\n<!-- sql_action_id:${actionId} -->\n\n**生成的 SQL：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**执行失败：**\n\`\`\`\n${e.message}\n\`\`\``
+                        });
+                    }
+                });
+            }
+
             return;
         }
-        
+
+        // 第二步：执行 SQL 查询（SELECT：自动修复重试）
+        let queryResult;
+        let sqlUsed = sql;
+        try {
+            const exec = await executeSqlWithAutoFix({
+                sql,
+                sqlType,
+                message,
+                ragPrompt,
+                modelConfig,
+                signal: currentAbortController.signal,
+                onStatus: (text) => {
+                    const span = statusElement ? statusElement.querySelector('span') : null;
+                    if (span) span.textContent = text;
+                }
+            });
+            sqlUsed = exec.sqlUsed;
+            queryResult = exec.queryResult;
+        } catch (error) {
+            const queryError = error?.message || 'SQL 执行失败';
+            if (statusElement) {
+                statusElement.innerHTML = `
+                    <div class="status-icon error">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                    </div>
+                    <span class="error-text">SQL 执行失败: ${queryError}</span>
+                `;
+            }
+
+            const errorMessage = `SQL 查询执行失败：\n\n\`\`\`\n${queryError}\n\`\`\`\n\n请检查查询语句是否正确。`;
+            messageContent.innerHTML += `<div class="sql-error-message">${marked.parse(errorMessage)}</div>`;
+
+            const assistantMessage = getTargetAssistantMessage();
+            if (assistantMessage) {
+                assistantMessage.content = `### SQL 查询分析\n\n<!-- sql_action_id:${actionId} -->\n\n**生成的查询：**\n\`\`\`sql\n${sqlUsed}\n\`\`\`\n\n${errorMessage}`;
+            }
+
+            const chat = await ChatStorage.getChat(chatIdAtStart);
+            if (chat) {
+                await ChatStorage.saveChat({
+                    ...chat,
+                    messages: [...currentMessages],
+                    title: currentMessages.length > 0 && currentMessages[0].role === 'user'
+                        ? (currentMessages[0].originalContent || currentMessages[0].content).substring(0, 50) + '...'
+                        : chat.title
+                });
+            }
+            return;
+        }
+
+        // 如果自动修复后 SQL 变化了，同步更新展示与复制按钮
+        if (sqlUsed && sqlUsed !== sql) {
+            sql = sqlUsed;
+            const codeEl = messageContent.querySelector('.sql-code code');
+            if (codeEl) {
+                codeEl.innerHTML = hljs.highlight(sql, { language: 'sql' }).value;
+            }
+            const copyBtn = messageContent.querySelector('.copy-sql-btn');
+            if (copyBtn) {
+                copyBtn.setAttribute('onclick', `copyToClipboard(\`${sql.replace(/`/g, '\\`')}\`)`);
+            }
+        }
+
         // SQL 执行成功
-        const rowCount = queryResult.rows.length;
+        const resultRows = Array.isArray(queryResult.rows) ? queryResult.rows : [];
+        const rowCount = resultRows.length;
         statusElement.innerHTML = `
             <div class="status-icon success">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1609,11 +2356,11 @@ SELECT * FROM users;
         let resultData = '';
         if (rowCount > 0) {
             // 将结果转换为表格格式
-            const columns = Object.keys(queryResult.rows[0]);
+            const columns = Object.keys(resultRows[0]);
             resultData = columns.join(' | ') + '\n';
             resultData += columns.map(() => '---').join(' | ') + '\n';
             
-            queryResult.rows.forEach(row => {
+            resultRows.forEach(row => {
                 resultData += columns.map(col => {
                     const value = row[col];
                     if (value === null) return 'NULL';
@@ -1901,8 +2648,10 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         }
         
         // 保存完整的对话内容
-        const assistantMessage = currentMessages[currentMessages.length - 1];
-        assistantMessage.content = `### SQL 查询分析\n\n**生成的查询：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**查询结果：** ${rowCount} 条记录\n\n**分析结果：**\n\n${analysisContent}`;
+        const assistantMessage = getTargetAssistantMessage();
+        if (assistantMessage) {
+            assistantMessage.content = `### SQL 查询分析\n\n**生成的查询：**\n\`\`\`sql\n${sql}\n\`\`\`\n\n**查询结果：** ${rowCount} 条记录\n\n**分析结果：**\n\n${analysisContent}`;
+        }
         
         // 保存对话
         const chat = await ChatStorage.getChat(chatIdAtStart);
@@ -1937,8 +2686,10 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         `;
         
         // 更新消息
-        const assistantMessage = currentMessages[currentMessages.length - 1];
-        assistantMessage.content = `处理失败: ${error.message}`;
+        const assistantMessage = getTargetAssistantMessage();
+        if (assistantMessage) {
+            assistantMessage.content = `处理失败: ${error.message}`;
+        }
         
         // 保存对话
         const chat = await ChatStorage.getChat(chatIdAtStart);

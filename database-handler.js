@@ -119,7 +119,25 @@ class DatabaseHandler {
 
         try {
             const [rows, fields] = await this.connection.execute(query);
-            return { success: true, rows, fields };
+
+            // SELECT: rows 为数组；INSERT/UPDATE: rows 为 OkPacket
+            if (Array.isArray(rows)) {
+                return { success: true, rows, fields };
+            }
+
+            const ok = rows || {};
+            return {
+                success: true,
+                rows: [],
+                fields: [],
+                ok: {
+                    affectedRows: ok.affectedRows ?? 0,
+                    insertId: ok.insertId ?? 0,
+                    changedRows: ok.changedRows ?? 0,
+                    warningStatus: ok.warningStatus ?? 0,
+                    message: ok.message ?? ''
+                }
+            };
         } catch (error) {
             return { success: false, error: error.message };
         }
