@@ -21,6 +21,7 @@
 - ✅ **写入保护**：INSERT/UPDATE 必须用户点击“确认执行”后才会执行
 - 📋 **消息级操作**：AI 回复支持 Copy/Retry；问题消息支持 Copy/Delete（带二次确认）
 - 🧑‍💼 **Agent 中心化配置（按对话绑定）**：每个对话绑定一个 Agent；每个 Agent 内分 Chat/Text2SQL 两块，分别配置提示词与是否启用该 Agent 的知识库（KB RAG）
+- 🛡️ **Gemini 限流友好处理**：遇到 429（限流/配额）会自动重试（指数退避，最多 3 次），并给出更明确的错误提示
 
 ### 界面特性
 
@@ -36,6 +37,10 @@
    - SQL 安全约束：仅允许 SELECT / INSERT / UPDATE（禁止 DELETE / DROP / ALTER / CREATE 等）
    - SELECT 自动添加 LIMIT（默认 200），避免返回过多数据
    - 查询结果支持生成 Chart.js 图表配置并自动渲染
+
+> 说明：**Agent 私有知识库（KB RAG）** 与 **Text2SQL 的数据库检索（DB RAG/BM25）** 是两套独立机制：
+> - KB RAG 由 Agent 控制（可分别对 Chat/Text2SQL 开关），用于注入该 Agent 的私有资料。
+> - DB RAG 服务于 Text2SQL 的 schema/样例检索，用于增强 SQL 生成与修复。
 
 ## 快速开始
 
@@ -61,6 +66,8 @@
    - 获取 Gemini API Key（[获取地址](https://aistudio.google.com/app/apikey)）
    - 默认使用 gemini-2.5-flash 模型
    - 支持思考模式（推理强度：medium）
+
+> 默认设置说明：首次启动时如果本地还没有 `storage/settings.json`，应用会用项目根目录的 `default-settings.json` 生成一份写入本地存储目录；开发模式与打包版保持一致。
 
 2. **MySQL 数据库**（可选）
    - MySQL 5.7 或更高版本
@@ -94,6 +101,8 @@ npm run dev
    - **Gemini**：输入 API Key，选择模型版本
 4. **保存设置**：设置会自动保存到本地文件
 
+> 提示：`default-settings.json` 是“发版默认值”的单一来源；本地首次运行会写入 `storage/settings.json`，之后修改以 `storage/settings.json` 为准。
+
 ### Agent 管理（按对话绑定，Agent 内配置提示词 + 知识库）
 
 用途：把“角色设定（提示词）+ 私有资料（知识库）”都收敛到 Agent 里，并且 **每个对话单独绑定一个 Agent**。
@@ -107,6 +116,12 @@ npm run dev
    - **Text2SQL 模式**：分别配置“生成 SQL / 修复 SQL / 结果分析”三个 system prompt + 是否启用该 Agent 的知识库
    - **该 Agent 的知识库**：支持粘贴导入 / 文件导入（.txt/.md），条目可启用/禁用/删除，支持重建索引
 5. 点击“保存”
+
+补充行为说明：
+
+- 未选中任何对话时，“当前对话 Agent”会禁用，并提示先选择对话
+- 删除 Agent 需要二次确认（3 秒内再次点击“确认删除”）
+- 默认 Agent 不可删除（点击会提示）
 
 > 说明：Agent 绑定会写入该对话的聊天记录中（`chat.agentId`），所以不同对话可以使用不同 Agent。
 
@@ -162,6 +177,7 @@ llm-chat/
 ├── preload.js           # 预加载脚本，提供安全的 IPC 通信
 ├── renderer.js          # 渲染进程主逻辑（2000+ 行）
 ├── agent-manager.js     # Agent 管理（渲染进程：列表/编辑/按对话绑定 + 按模式提示词 + Agent 私有知识库）
+├── default-settings.json # 默认设置（发版默认值单一来源；首次启动写入 storage/settings.json）
 ├── database.js          # 数据库连接界面逻辑
 ├── database-handler.js  # 数据库操作处理（MySQL）
 ├── db-rag.js            # 数据库 RAG（BM25：schema/样例数据检索）
@@ -176,8 +192,8 @@ llm-chat/
 │   ├── github-dark.min.css # 代码高亮主题
 │   └── chart.min.js     # 图表库
 └── storage/             # 本地存储目录
-    ├── chats.json       # 聊天记录
-   ├── settings.json    # 用户设置
+   ├── chats.json       # 聊天记录
+   ├── settings.json    # 用户设置（首次启动由 default-settings.json 生成）
    └── agents.json      # Agent 配置
 ```
 
@@ -196,7 +212,7 @@ llm-chat/
 ### 数据安全
 
 - 数据库连接采用安全的参数化查询，防止 SQL 注入
-- API Key 加密存储在本地配置文件中
+- API Key 保存在本地配置文件中（`storage/settings.json` 或打包后的用户数据目录），请妥善保管
 - 数据库连接信息仅保存在内存中，不持久化
 - 模型请求默认不携带历史对话内容（单轮独立），降低上下文泄露风险
 
@@ -256,6 +272,11 @@ A: 聊天记录保存在以下位置：
    - 每个 Agent 分 Chat/Text2SQL 两块，分别配置提示词
    - 知识库下沉到每个 Agent（Agent 私有 KB），并可分别控制 Chat/Text2SQL 是否启用
 - ✅ 运行时注入统一：普通对话与 Text2SQL 全链路只读取 Agent 配置
+- ✅ 清理历史冗余：移除旧版“全局 Prompt/KB 管理”相关代码、IPC 入口与存储读写路径
+- ✅ 默认设置统一：引入 `default-settings.json` 作为发版默认值来源，首次启动自动写入 `storage/settings.json`
+- ✅ 默认 Agent（Chat）默认提示词更新：未连接数据库时提示用户点击输入框上的按钮进行连接
+- ✅ 体验增强：Agent 删除二次确认、默认 Agent 不可删除提示、未选中对话时禁用 Agent 绑定
+- ✅ 稳定性：Gemini 429（限流/配额）指数退避重试（最多 3 次）与更友好提示
 
 ### v2.5.0 (2025-12-24)
 
