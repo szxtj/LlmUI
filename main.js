@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const DatabaseHandler = require('./database-handler');
 const geminiHandler = require('./gemini-handler');
@@ -6,7 +7,25 @@ const storageHandler = require('./storage-handler');
 
 let mainWindow;
 
+function getWindowIconPath() {
+  const candidates = [
+    path.join(__dirname, 'build', 'icon.ico'),
+    path.join(__dirname, 'icon.ico'),
+    path.join(__dirname, 'icon.png'),
+    path.join(__dirname, 'icon.svg'),
+  ];
+  return candidates.find(p => {
+    try {
+      return fs.existsSync(p);
+    } catch {
+      return false;
+    }
+  });
+}
+
 function createWindow() {
+  const iconPath = getWindowIconPath();
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -17,7 +36,7 @@ function createWindow() {
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js')
     },
-    icon: path.join(__dirname, 'icon.svg'),
+    ...(iconPath ? { icon: iconPath } : {}),
     titleBarStyle: 'hidden',
     frame: false,
     backgroundColor: '#343541'
