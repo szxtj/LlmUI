@@ -363,12 +363,37 @@
             };
 
             function tokenize(text) {
-                return normalizeText(text)
-                    .toLowerCase()
-                    .split(/[\s\p{P}\p{S}]+/u)
-                    .map(s => s.trim())
-                    .filter(Boolean)
-                    .slice(0, 2048);
+                const t = normalizeText(text).toLowerCase();
+                const tokens = [];
+
+                // 1) 拉丁/数字词：用于英文、型号、代码等（例如 E-99）
+                const latin = t.match(/[a-z0-9]+/g);
+                if (latin) tokens.push(...latin);
+
+                // 2) CJK：用 2-gram（双字）提升中文/日文/韩文的可检索性
+                const cjkSeqs = t.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu);
+                if (cjkSeqs) {
+                    for (const seq of cjkSeqs) {
+                        if (!seq) continue;
+                        if (seq.length === 1) {
+                            tokens.push(seq);
+                            continue;
+                        }
+                        for (let i = 0; i < seq.length - 1; i++) {
+                            tokens.push(seq.slice(i, i + 2));
+                        }
+                    }
+                }
+
+                // 3) 通用兜底：按空白/标点切分
+                tokens.push(
+                    ...t
+                        .split(/[\s\p{P}\p{S}]+/u)
+                        .map(s => s.trim())
+                        .filter(Boolean)
+                );
+
+                return tokens.slice(0, 2048);
             }
 
             state.kbEnginesByAgentId.set(agentId, engine);
@@ -737,7 +762,8 @@
             if (!agent) return null;
 
             // 空值兜底到 DEFAULTS，保证运行时总能拿到合理 prompt
-            const chatSystemPrompt = normalizeText(agent.modes.chat.systemPrompt) || DEFAULTS.chatSystemPrompt;
+            const chatSystemPromptRaw = normalizeText(agent.modes.chat.systemPrompt);
+            const chatSystemPrompt = chatSystemPromptRaw || (agent.id === 'default' ? DEFAULTS.chatSystemPrompt : '');
             const sqlSystemPrompt = normalizeText(agent.modes.text2sql.sqlSystemPrompt) || DEFAULTS.text2sqlSqlSystemPrompt;
             const fixSystemPrompt = normalizeText(agent.modes.text2sql.fixSystemPrompt) || DEFAULTS.text2sqlFixSystemPrompt;
             const analysisSystemPrompt = normalizeText(agent.modes.text2sql.analysisSystemPrompt) || DEFAULTS.text2sqlAnalysisSystemPrompt;

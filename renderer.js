@@ -5,6 +5,10 @@ let currentMessages = [];
 let isStreaming = false;
 let currentAbortController = null;
 
+// 当前对话绑定的 Agent（内存态，用于避免落盘与读取的竞态）
+let currentChatAgentId = 'default';
+window.currentChatAgentId = 'default';
+
 // 用户消息删除二次确认（与左侧对话列表确认逻辑一致）
 const messageDeleteConfirmTimers = new WeakMap();
 
@@ -148,11 +152,15 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
             try { await window.AgentManager.init(); } catch { /* ignore */ }
         }
 
-        let agentId = 'default';
-        try {
-            const chat = await ChatStorage.loadChat(chatIdAtStart);
-            agentId = chat?.agentId || 'default';
-        } catch { /* ignore */ }
+        let agentId = (chatIdAtStart === currentChatId)
+            ? (currentChatAgentId || 'default')
+            : 'default';
+        if (agentId === 'default') {
+            try {
+                const chat = await ChatStorage.getChat(chatIdAtStart);
+                agentId = chat?.agentId || 'default';
+            } catch { /* ignore */ }
+        }
 
         const agentConfig = (window.AgentManager && typeof window.AgentManager.getEffectiveConfig === 'function')
             ? window.AgentManager.getEffectiveConfig(agentId)
@@ -525,14 +533,26 @@ async function init() {
             const chat = await ChatStorage.getChat(chatId);
             if (!chat) return;
             chat.agentId = agentId || 'default';
-            await ChatStorage.saveChat(chat);
+
+            // 立即更新内存态（用户切换后马上提问也能生效）
+            if (chatId === currentChatId) {
+                currentChatAgentId = chat.agentId;
+                window.currentChatAgentId = chat.agentId;
+            }
+
+            const ok = await ChatStorage.saveChat(chat);
+            if (!ok) {
+                throw new Error('saveChat returned false');
+            }
 
             // 通知其它模块（如 Agent 面板）刷新当前对话状态
             try {
                 document.dispatchEvent(new CustomEvent('chat-changed', { detail: { chatId, chat } }));
             } catch { /* ignore */ }
-        } catch {
-            // ignore
+        } catch (err) {
+            // 不再静默：否则用户会以为“切换了但没生效”
+            console.error('Failed to persist chat agent binding:', err);
+            showToast('保存当前对话 Agent 绑定失败，请重试', 'warning', 2500);
         }
     });
 
@@ -987,6 +1007,9 @@ async function createNewChat() {
         createdAt: new Date().toISOString()
     };
 
+    currentChatAgentId = chatItem.agentId || 'default';
+    window.currentChatAgentId = currentChatAgentId;
+
     await ChatStorage.saveChat(chatItem);
 
     try {
@@ -1165,6 +1188,9 @@ async function selectChat(chatId) {
     currentChatId = chatId;
     currentMessages = chat.messages;
     window.currentChatId = chatId;
+
+    currentChatAgentId = chat.agentId || 'default';
+    window.currentChatAgentId = currentChatAgentId;
 
     try {
         document.dispatchEvent(new CustomEvent('chat-changed', { detail: { chatId, chat } }));
@@ -2089,11 +2115,15 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
                 try { await window.AgentManager.init(); } catch { /* ignore */ }
             }
 
-            let agentId = 'default';
-            try {
-                const chat = await ChatStorage.loadChat(chatIdAtStart);
-                agentId = chat?.agentId || 'default';
-            } catch { /* ignore */ }
+            let agentId = (chatIdAtStart === currentChatId)
+                ? (currentChatAgentId || 'default')
+                : 'default';
+            if (agentId === 'default') {
+                try {
+                    const chat = await ChatStorage.getChat(chatIdAtStart);
+                    agentId = chat?.agentId || 'default';
+                } catch { /* ignore */ }
+            }
 
             const agentConfig = (window.AgentManager && typeof window.AgentManager.getEffectiveConfig === 'function')
                 ? window.AgentManager.getEffectiveConfig(agentId)
