@@ -519,6 +519,15 @@ body.light-mode::before {
     z-index: 1000;
 }
 
+/* macOS 特定标题栏样式 - 为系统 traffic light 按钮留出空间 */
+.platform-darwin .custom-titlebar {
+    padding-left: 70px; /* 为 traffic light 按钮留出空间 */
+}
+
+.platform-darwin .titlebar-drag-region {
+    -webkit-app-region: no-drag; /* macOS 上整个标题栏都可点击 */
+}
+
 .titlebar-drag-region {
     display: flex;
     align-items: center;
@@ -537,6 +546,11 @@ body.light-mode::before {
 .titlebar-controls {
     display: flex;
     -webkit-app-region: no-drag;
+}
+
+/* macOS 上隐藏自定义窗口控制按钮（使用系统 traffic light） */
+.platform-darwin .titlebar-controls {
+    display: none;
 }
 
 .titlebar-button {

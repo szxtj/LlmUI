@@ -25,6 +25,7 @@ function getWindowIconPath() {
 
 function createWindow() {
   const iconPath = getWindowIconPath();
+  const isMac = process.platform === 'darwin';
 
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -37,9 +38,16 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js')
     },
     ...(iconPath ? { icon: iconPath } : {}),
-    titleBarStyle: 'hidden',
+    // macOS 使用 hiddenInset 避免系统按钮遮挡
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     frame: false,
-    backgroundColor: '#343541'
+    backgroundColor: '#343541',
+    // macOS 特定配置
+    ...(isMac ? {
+      trafficLightPosition: { x: 10, y: 10 },
+      vibrancy: 'under-window',
+      visualEffectState: 'active'
+    } : {})
   });
 
   mainWindow.loadFile('index.html');

@@ -501,6 +501,11 @@ marked.setOptions({
 
 async function init() {
     // 初始化DOM元素
+    // macOS 平台检测 - 添加平台类名以应用特定样式
+    if (navigator.platform.includes('Mac')) {
+        document.body.classList.add('platform-darwin');
+    }
+
     chatContainer = document.getElementById('chatContainer');
     messageInput = document.getElementById('messageInput');
     sendBtn = document.getElementById('sendBtn');
