@@ -3,7 +3,42 @@ const fs = require('fs');
 const path = require('path');
 const DatabaseHandler = require('./database-handler');
 const geminiHandler = require('./gemini-handler');
+const zhipuHandler = require('./zhipu-handler');
 const storageHandler = require('./storage-handler');
+
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return;
+
+  const content = fs.readFileSync(filePath, 'utf8');
+  const lines = content.split(/\r?\n/);
+
+  lines.forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) return;
+
+    const sepIndex = line.indexOf('=');
+    if (sepIndex <= 0) return;
+
+    const key = line.slice(0, sepIndex).trim();
+    if (!key || process.env[key] !== undefined) return;
+
+    let value = line.slice(sepIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    process.env[key] = value;
+  });
+}
+
+loadEnvFile(path.join(__dirname, '.env'));
+
+if (process.env.ZHIPU_API_KEY) {
+  zhipuHandler.updateApiKey(process.env.ZHIPU_API_KEY);
+}
 
 let mainWindow;
 
@@ -133,6 +168,15 @@ ipcMain.handle('db-get-sample-data', async (event, limit) => {
   return await dbHandler.getSampleData(limit);
 });
 
+ipcMain.handle('db-get-default-config', async () => {
+  return {
+    host: process.env.WEB_DB_HOST || 'localhost',
+    port: Number(process.env.WEB_DB_PORT || 3306),
+    user: process.env.WEB_DB_USER || 'root',
+    password: process.env.WEB_DB_PASSWORD || 'root'
+  };
+});
+
 // Gemini API 相关处理
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -203,6 +247,50 @@ ipcMain.handle('gemini-check', async () => {
 ipcMain.handle('gemini-update-key', async (event, apiKey) => {
   geminiHandler.updateApiKey(apiKey);
   return geminiHandler.isInitialized();
+});
+
+// Zhipu API 相关处理
+ipcMain.handle('zhipu-chat', async (event, messages, options) => {
+  try {
+    if (!zhipuHandler.isInitialized()) {
+      throw new Error('Zhipu API not initialized. Please configure API Key in settings.');
+    }
+    return await withRateLimitRetry(() => zhipuHandler.chat(messages, options));
+  } catch (error) {
+    console.error('Zhipu chat error:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('zhipu-chat-stream', async (event, messages, options) => {
+  try {
+    if (!zhipuHandler.isInitialized()) {
+      throw new Error('Zhipu API not initialized. Please configure API Key in settings.');
+    }
+
+    return await withRateLimitRetry(async () => {
+      const stream = await zhipuHandler.chatStream(messages, options);
+      const chunks = [];
+
+      for await (const chunk of stream) {
+        chunks.push(chunk);
+      }
+
+      return chunks;
+    });
+  } catch (error) {
+    console.error('Zhipu chat stream error:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('zhipu-check', async () => {
+  return zhipuHandler.isInitialized();
+});
+
+ipcMain.handle('zhipu-update-key', async (event, apiKey) => {
+  zhipuHandler.updateApiKey(apiKey);
+  return zhipuHandler.isInitialized();
 });
 
 // 存储相关 IPC 处理

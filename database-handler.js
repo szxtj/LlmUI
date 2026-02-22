@@ -5,6 +5,81 @@ class DatabaseHandler {
         this.connection = null;
     }
 
+    isLikelyBase64(value) {
+        if (typeof value !== 'string') return false;
+        const text = value.trim();
+        if (text.length < 256) return false;
+        if (/^data:[^;]+;base64,/i.test(text)) return true;
+        if (/\s/.test(text)) return false;
+        if (!/^[A-Za-z0-9+/=]+$/.test(text)) return false;
+        const body = text.replace(/=+$/, '');
+        return body.length > 0 && body.length % 4 !== 1;
+    }
+
+    sanitizeSampleValue(value, { maxLen = 180 } = {}) {
+        if (value === null || value === undefined) return value;
+
+        if (Buffer.isBuffer(value)) {
+            return `[BINARY:${value.length} bytes]`;
+        }
+
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+
+        if (typeof value === 'number' || typeof value === 'boolean') {
+            return value;
+        }
+
+        if (typeof value === 'object') {
+            let serialized = '';
+            try {
+                serialized = JSON.stringify(value);
+            } catch {
+                serialized = String(value);
+            }
+
+            if (serialized.length > maxLen) {
+                return `${serialized.slice(0, maxLen)}…[TRUNCATED:${serialized.length}]`;
+            }
+            return serialized;
+        }
+
+        const text = String(value);
+
+        const dataUriMatch = text.match(/^data:([^;]+);base64,/i);
+        if (dataUriMatch) {
+            return `[DATA-URI:${dataUriMatch[1]} omitted len=${text.length}]`;
+        }
+
+        if (this.isLikelyBase64(text)) {
+            return `[BASE64 omitted len=${text.length}]`;
+        }
+
+        if (text.length > maxLen) {
+            return `${text.slice(0, maxLen)}…[TRUNCATED:${text.length}]`;
+        }
+
+        return text;
+    }
+
+    sanitizeSampleRow(row, columnTypeMap) {
+        const out = {};
+        const binaryTypes = new Set(['blob', 'tinyblob', 'mediumblob', 'longblob', 'binary', 'varbinary']);
+
+        for (const [key, value] of Object.entries(row || {})) {
+            const dataType = (columnTypeMap.get(key) || '').toLowerCase();
+            if (binaryTypes.has(dataType)) {
+                out[key] = '[BINARY COLUMN OMITTED]';
+                continue;
+            }
+
+            out[key] = this.sanitizeSampleValue(value);
+        }
+
+        return out;
+    }
+
     async testConnection(connectionData) {
         try {
             // 创建临时连接来获取数据库列表
@@ -261,11 +336,11 @@ class DatabaseHandler {
         try {
             const safeLimit = (() => {
                 const n = Number(limit);
-                if (!Number.isFinite(n)) return 5;
+                if (!Number.isFinite(n)) return 1;
                 const i = Math.floor(n);
                 // 夹取范围，避免过大读取
-                if (i < 1) return 5;
-                if (i > 50) return 50;
+                if (i < 1) return 1;
+                if (i > 5) return 5;
                 return i;
             })();
 
@@ -287,12 +362,26 @@ class DatabaseHandler {
                 // 使用反引号转义表名以防止SQL注入
                 const escapedTableName = tableName.replace(/`/g, '``');
                 
+                const [columnMeta] = await this.connection.execute(
+                    `
+                    SELECT COLUMN_NAME, DATA_TYPE
+                    FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                    AND TABLE_NAME = ?
+                    ORDER BY ORDINAL_POSITION
+                `,
+                    [tableName]
+                );
+
+                const columnTypeMap = new Map((columnMeta || []).map(col => [col.COLUMN_NAME, col.DATA_TYPE]));
+
                 // 获取样本数据
                 // 注意：部分 MySQL 版本/驱动组合对 LIMIT ? 预处理参数支持不佳，会报
                 // "Incorrect arguments to mysqld_stmt_execute"，因此这里使用安全整数内联。
                 const [rows] = await this.connection.execute(
                     `SELECT * FROM \`${escapedTableName}\` LIMIT ${safeLimit}`
                 );
+                const sanitizedRows = (rows || []).map(row => this.sanitizeSampleRow(row, columnTypeMap));
 
                 // 获取总行数
                 const [countResult] = await this.connection.execute(
@@ -302,9 +391,9 @@ class DatabaseHandler {
 
                 sampleData.tables.push({
                     name: tableName,
-                    sampleRows: rows,
+                    sampleRows: sanitizedRows,
                     totalRows: totalRows,
-                    sampleSize: rows.length
+                    sampleSize: sanitizedRows.length
                 });
             }
 

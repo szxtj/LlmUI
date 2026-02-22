@@ -4310,3 +4310,114 @@ body.light-mode .api-key-status.error {
     background: rgba(220, 53, 69, 0.1);
 }
 
+/* ===== Web 端与移动端适配补充 ===== */
+
+/* 纯网页端不需要 Electron 自定义标题栏 */
+.web-mode .custom-titlebar {
+    display: none !important;
+}
+
+.web-mode .container {
+    height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    .web-mode .container {
+        height: 100dvh;
+    }
+}
+
+/* 手机端优先保证可用性：顶部操作区 + 横向会话 + 更紧凑输入区 */
+@media (max-width: 768px) {
+    .web-mode body {
+        height: 100dvh;
+    }
+
+    .web-mode .container {
+        height: 100dvh;
+    }
+
+    .web-mode .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        max-height: none;
+        padding-bottom: var(--space-md);
+        gap: var(--space-sm);
+    }
+
+    .web-mode .new-chat-btn,
+    .web-mode .settings-btn {
+        margin: 0;
+        width: 100%;
+        justify-content: center;
+    }
+
+    .web-mode .settings-btn {
+        position: static;
+        left: auto;
+        right: auto;
+        bottom: auto;
+    }
+
+    .web-mode .chat-list {
+        margin-top: 0;
+        margin-bottom: 0;
+        padding-top: 0;
+        padding-bottom: var(--space-xs);
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+
+    .web-mode .chat-item {
+        min-width: 170px;
+    }
+
+    .web-mode .chat-container {
+        padding-top: var(--space-md);
+    }
+
+    .web-mode .message-content {
+        padding-left: var(--space-md);
+        padding-right: var(--space-md);
+    }
+
+    .web-mode .message.user .message-content,
+    .web-mode .message.assistant .message-content {
+        padding-left: var(--space-md);
+        padding-right: var(--space-md);
+    }
+
+    .web-mode .message.user .message-text,
+    .web-mode .message.assistant .message-text {
+        max-width: 100%;
+    }
+
+    .web-mode .input-container {
+        padding: var(--space-sm) var(--space-sm) calc(var(--space-sm) + env(safe-area-inset-bottom));
+    }
+
+    .web-mode .input-wrapper {
+        width: 100%;
+        margin: 0;
+    }
+
+    .web-mode .modal-content,
+    .web-mode .settings-modal {
+        width: calc(100% - 16px);
+        max-width: none;
+        max-height: 88dvh;
+        border-radius: var(--radius-md);
+    }
+}
+
+@media (max-width: 480px) {
+    .web-mode .chat-item {
+        min-width: 150px;
+    }
+
+    .web-mode .message-input {
+        font-size: 16px;
+    }
+}
+

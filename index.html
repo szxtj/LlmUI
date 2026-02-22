@@ -65,79 +65,41 @@
                     <div class="settings-item">
                         <div class="settings-label">
                             <h4>模型提供商</h4>
-                            <p>选择使用本地 LLM 或 Google Gemini</p>
+                            <p>固定使用智谱 GLM-4.7-Flash</p>
                         </div>
                         <div class="query-mode-selector">
                             <label class="mode-option">
-                                <input type="radio" name="modelProvider" value="local" checked>
-                                <span class="mode-label">本地LLM</span>
-                            </label>
-                            <label class="mode-option">
-                                <input type="radio" name="modelProvider" value="gemini">
-                                <span class="mode-label">Gemini</span>
+                                <input type="radio" name="modelProvider" value="zhipu" checked>
+                                <span class="mode-label">智谱GLM</span>
                             </label>
                         </div>
                     </div>
 
                     <div class="settings-divider"></div>
-                    
-                    <!-- Gemini 配置 -->
-                    <div class="settings-item gemini-settings" style="display: none;">
+
+                    <div class="settings-divider"></div>
+
+                    <!-- 智谱配置 -->
+                    <div class="settings-item zhipu-settings" style="display: none;">
                         <div class="settings-label">
-                            <h4>Gemini 配置</h4>
-                            <p>配置 Gemini API 参数</p>
+                            <h4>智谱 GLM 配置</h4>
+                            <p>固定模型：GLM-4.7-Flash（优先走服务端 .env 中的 ZHIPU_API_KEY）</p>
                         </div>
                         <div class="gemini-config">
                             <div class="config-group">
                                 <label>API Key</label>
-                                <input type="password" id="geminiApiKey" class="config-input" placeholder="输入 Gemini API Key">
+                                <input type="password" id="zhipuApiKey" class="config-input" placeholder="输入智谱 API Key（可选）">
                             </div>
                             <div class="config-group">
                                 <label>模型</label>
-                                <div class="custom-select-wrapper" style="margin-top: 8px;">
-                                    <div class="custom-select" id="customGeminiModelSelect">
-                                        <div class="custom-select-trigger">
-                                            <span id="geminiModelSelectText">Gemini 3 Flash Preview</span>
-                                            <svg class="select-arrow" width="12" height="8" viewBox="0 0 12 8" fill="none">
-                                                <path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                        </div>
-                                        <div class="custom-options" id="geminiModelOptions">
-                                            <div class="custom-option" data-value="gemini-3-flash-preview">Gemini 3 Flash Preview</div>
-                                            <div class="custom-option" data-value="gemini-2.5-flash">Gemini 2.5 Flash</div>
-                                        </div>
-                                    </div>
-                                    <select id="geminiModel" style="display: none;">
-                                        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
-                                        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                                    </select>
-                                </div>
+                                <input type="text" id="zhipuModel" class="config-input" value="glm-4.7-flash" readonly>
                             </div>
                             <div class="api-key-status">
-                                <span id="geminiStatus">未配置</span>
+                                <span id="zhipuStatus">未配置</span>
                             </div>
                         </div>
                     </div>
                     
-                    <!-- 本地 LLM 配置 -->
-                    <div class="settings-item local-settings">
-                        <div class="settings-label">
-                            <h4>本地模型配置</h4>
-                            <p>配置本地 LLM API 服务器地址</p>
-                        </div>
-                        <div class="local-config">
-                            <div class="config-group">
-                                <label>API 地址</label>
-                                <input type="text" id="localApiUrl" class="config-input" placeholder="http://127.0.0.1:5000/v1/chat/completions">
-                            </div>
-                            <div class="api-key-status">
-                                <span id="localStatus">未连接</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-divider"></div>
-
                     <!-- Agent 管理 -->
                     <div class="settings-item agent-settings">
                         <div class="settings-label">
@@ -242,19 +204,19 @@
                 <form id="dbConnectionForm">
                     <div class="form-group">
                         <label for="dbHost">主机地址</label>
-                        <input type="text" id="dbHost" placeholder="localhost" value="localhost">
+                        <input type="text" id="dbHost" placeholder="localhost">
                     </div>
                     <div class="form-group">
                         <label for="dbPort">端口</label>
-                        <input type="text" id="dbPort" placeholder="3306" value="3306">
+                        <input type="text" id="dbPort" placeholder="3306">
                     </div>
                     <div class="form-group">
                         <label for="dbUser">用户名</label>
-                        <input type="text" id="dbUser" placeholder="root" value="root" class="default-value">
+                        <input type="text" id="dbUser" placeholder="用户名">
                     </div>
                     <div class="form-group">
                         <label for="dbPassword">密码</label>
-                        <input type="password" id="dbPassword" placeholder="root" value="root" class="default-value">
+                        <input type="password" id="dbPassword" placeholder="密码">
                     </div>
                     <div class="form-group">
                         <label for="dbName">数据库名</label>
@@ -334,6 +296,7 @@
     <script src="resource/marked.min.js"></script>
     <script src="resource/highlight.min.js"></script>
     <script src="resource/chart.min.js"></script>
+    <script src="web-bridge.js"></script>
     <script src="storage.js"></script>
     <script src="settings.js"></script>
     <script src="agent-manager.js"></script>

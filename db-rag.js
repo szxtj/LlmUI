@@ -10,15 +10,10 @@
         }
 
         reset() {
-            this._docs = [];
-            this._docFreq = new Map(); // term -> df
-            this._avgDocLen = 0;
+            this._tableDocs = [];
+            this._sampleMap = new Map();
             this._builtFor = null; // { host, database } 仅用于调试/缓存判断
             this._schemaInfo = null;
-
-            // BM25 参数
-            this._k1 = 1.5;
-            this._b = 0.75;
         }
 
         /**
@@ -67,6 +62,40 @@
             return [...wordTokens, ...idTokens, ...cjkTokens];
         }
 
+        isLikelyBase64(value) {
+            if (typeof value !== 'string') return false;
+            const text = value.trim();
+            if (text.length < 256) return false;
+            if (/^data:[^;]+;base64,/i.test(text)) return true;
+            if (/\s/.test(text)) return false;
+            if (!/^[A-Za-z0-9+/=]+$/.test(text)) return false;
+            const body = text.replace(/=+$/, '');
+            return body.length > 0 && body.length % 4 !== 1;
+        }
+
+        sanitizeRagValue(value, { maxLen = 120 } = {}) {
+            if (value === null || value === undefined) return value;
+
+            if (typeof value === 'number' || typeof value === 'boolean') return value;
+
+            const text = String(value);
+
+            const dataUriMatch = text.match(/^data:([^;]+);base64,/i);
+            if (dataUriMatch) {
+                return `[DATA-URI:${dataUriMatch[1]} omitted len=${text.length}]`;
+            }
+
+            if (this.isLikelyBase64(text)) {
+                return `[BASE64 omitted len=${text.length}]`;
+            }
+
+            if (text.length > maxLen) {
+                return `${text.slice(0, maxLen)}…[TRUNCATED:${text.length}]`;
+            }
+
+            return text;
+        }
+
         /**
          * 构建索引
          * @param {{connectionInfo?: any, schemaInfo?: any, sampleData?: any}} databaseInfo
@@ -87,9 +116,10 @@
                 ? { host: databaseInfo.connectionInfo.host, database: databaseInfo.connectionInfo.database }
                 : { host: null, database: schemaInfo.database };
 
-            const docs = [];
+            const tableDocs = [];
+            const sampleMap = new Map();
 
-            // 每张表一个 doc：表名 + 备注 + 重要字段 + 外键
+            // 每张表一个 metadata 文档（用于按问题匹配相关表）
             for (const table of (schemaInfo.tables || [])) {
                 const parts = [];
                 parts.push(`table:${table.name}`);
@@ -113,62 +143,29 @@
                     }
                 }
 
-                docs.push({
-                    id: `table:${table.name}`,
-                    type: 'table',
+                tableDocs.push({
                     table: table.name,
+                    columns: Array.isArray(table.columns) ? table.columns.map(c => c.name).filter(Boolean) : [],
                     text: parts.join('\n')
                 });
             }
 
-            // 样例数据 doc：每表一个 doc，拼接少量 key=value
+            // 每表仅保存第一条样例数据
             if (sampleData && Array.isArray(sampleData.tables)) {
                 for (const table of sampleData.tables) {
                     const rows = Array.isArray(table.sampleRows) ? table.sampleRows : [];
-                    if (rows.length === 0) continue;
-
-                    const rowSnippets = rows.slice(0, 3).map((row) => {
-                        const entries = Object.entries(row)
-                            .slice(0, 8)
-                            .map(([k, v]) => `${k}=${v === null ? 'NULL' : String(v)}`);
-                        return entries.join(', ');
-                    });
-
-                    docs.push({
-                        id: `sample:${table.name}`,
-                        type: 'sample',
-                        table: table.name,
-                        text: `table:${table.name}\n` + rowSnippets.join('\n')
-                    });
+                    const first = rows[0] || null;
+                    sampleMap.set(table.name, first);
                 }
             }
 
-            // 建 doc 统计信息
-            let totalLen = 0;
-            for (const doc of docs) {
-                const tokens = this.tokenize(doc.text);
-                const tf = new Map();
-                for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
+            this._tableDocs = tableDocs;
+            this._sampleMap = sampleMap;
 
-                doc._tokens = tokens;
-                doc._tf = tf;
-                doc._len = tokens.length;
-
-                totalLen += doc._len;
-
-                // df
-                for (const term of tf.keys()) {
-                    this._docFreq.set(term, (this._docFreq.get(term) || 0) + 1);
-                }
-            }
-
-            this._docs = docs;
-            this._avgDocLen = docs.length ? totalLen / docs.length : 0;
-
-            return { success: true, docCount: docs.length };
+            return { success: true, docCount: tableDocs.length };
         }
 
-        _buildSchemaOverview({ maxTables = 30, maxColsPerTable = 20, maxChars = 6000 } = {}) {
+        _buildSchemaOverview({ maxTables = 80, maxColsPerTable = 50, maxChars = 14000 } = {}) {
             const schema = this._schemaInfo;
             if (!schema || !Array.isArray(schema.tables)) return '';
 
@@ -190,50 +187,51 @@
             return md;
         }
 
-        _idf(term) {
-            const N = this._docs.length || 1;
-            const df = this._docFreq.get(term) || 0;
-            // BM25 idf（加 0.5 平滑）
-            return Math.log(1 + (N - df + 0.5) / (df + 0.5));
-        }
+        pickRelevantTables(query, maxTables = 6) {
+            const text = String(query || '');
+            const qTokens = new Set(this.tokenize(text));
+            const qLower = text.toLowerCase();
 
-        /**
-         * @param {string} query
-         * @param {{topK?: number}} options
-         */
-        search(query, options = {}) {
-            const topK = options.topK ?? 6;
-            if (!this._docs.length) return [];
-
-            const qTokens = this.tokenize(query);
-            if (!qTokens.length) return [];
-
-            // query term 去重，避免重复加权
-            const qTerms = Array.from(new Set(qTokens));
-
-            const scored = [];
-            for (const doc of this._docs) {
+            const scored = this._tableDocs.map(doc => {
                 let score = 0;
-                const dl = doc._len || 0;
-                const denomNorm = this._avgDocLen ? (1 - this._b + this._b * (dl / this._avgDocLen)) : 1;
+                const tableLower = String(doc.table || '').toLowerCase();
 
-                for (const term of qTerms) {
-                    const f = doc._tf.get(term) || 0;
-                    if (!f) continue;
-
-                    const idf = this._idf(term);
-                    const num = f * (this._k1 + 1);
-                    const den = f + this._k1 * denomNorm;
-                    score += idf * (num / den);
+                if (tableLower && qLower.includes(tableLower)) {
+                    score += 20;
                 }
 
-                if (score > 0) {
-                    scored.push({ doc, score });
+                for (const col of doc.columns || []) {
+                    const c = String(col || '').toLowerCase();
+                    if (!c) continue;
+                    if (qLower.includes(c)) score += 6;
                 }
-            }
+
+                const docTokens = new Set(this.tokenize(doc.text));
+                for (const token of qTokens) {
+                    if (docTokens.has(token)) score += 1;
+                }
+
+                return { table: doc.table, score };
+            });
 
             scored.sort((a, b) => b.score - a.score);
-            return scored.slice(0, topK);
+            const positive = scored.filter(item => item.score > 0).slice(0, maxTables);
+            if (positive.length > 0) return positive.map(item => item.table);
+
+            // 无明显命中时给少量兜底表
+            return scored.slice(0, Math.min(2, scored.length)).map(item => item.table);
+        }
+
+        formatFirstRow(tableName) {
+            const row = this._sampleMap.get(tableName);
+            if (!row || typeof row !== 'object') return '无样例数据';
+
+            const entries = Object.entries(row)
+                .slice(0, 30)
+                .map(([k, v]) => `${k}=${v === null ? 'NULL' : String(this.sanitizeRagValue(v))}`);
+
+            if (!entries.length) return '无样例数据';
+            return entries.join(', ');
         }
 
         /**
@@ -242,58 +240,20 @@
          * @param {{database?: string, topK?: number}} options
          */
         buildContext(query, options = {}) {
-            const topK = options.topK ?? 6;
-            const results = this.search(query, { topK });
-
-            // 兜底：若检索为空，或相关性很弱，则返回 schema 概览，避免“完全没信息”
-            if (!results.length) {
-                return this._buildSchemaOverview();
-            }
-
-            const bestScore = results[0]?.score ?? 0;
-            if (bestScore < 0.6) {
-                // 仍返回检索片段，但附带 schema 概览作为补充
-                const fallback = this._buildSchemaOverview();
-                if (fallback) {
-                    // 先给检索片段，后补全局概览
-                    // 注意：后面会继续构造 md；这里先留着最后拼接
-                    options._schemaFallback = fallback;
-                }
-            }
-
-            // 按表聚合，优先把 table doc 放在前面
-            const byTable = new Map();
-            for (const { doc, score } of results) {
-                const tableName = doc.table || 'unknown';
-                if (!byTable.has(tableName)) byTable.set(tableName, []);
-                byTable.get(tableName).push({ doc, score });
-            }
-
             const dbName = options.database || this._builtFor?.database || '';
-            let md = `\n\n【MySQL数据库（RAG检索上下文）】${dbName}\n`;
-            md += `检索说明：以下内容为根据用户问题从数据库结构/样例数据中检索到的相关片段（Top ${topK}）。\n`;
-            md += `请仅基于这些片段生成SQL或分析，若信息不足请向用户追问。\n\n`;
+            const schemaOverview = this._buildSchemaOverview();
+            const relevantTables = this.pickRelevantTables(query, options.topK ?? 6);
 
-            for (const [tableName, items] of byTable.entries()) {
-                md += `### 表：${tableName}\n`;
+            let md = `\n\n【MySQL数据库（RAG上下文）】${dbName}\n`;
+            md += '策略：始终提供全库元数据；并提供与问题可能相关表的“第一条样例数据”。\n';
+            md += '请优先基于元数据生成 SQL，如信息不足请明确说明。\n\n';
+            md += schemaOverview;
 
-                // 先输出 table doc（若有）
-                const tableDoc = items.find(i => i.doc.type === 'table');
-                if (tableDoc) {
-                    md += `结构要点：\n\n`;
-                    md += '```\n' + tableDoc.doc.text.trim() + '\n```\n\n';
+            if (relevantTables.length) {
+                md += '\n\n【相关表第一条样例数据】\n';
+                for (const tableName of relevantTables) {
+                    md += `- ${tableName}: ${this.formatFirstRow(tableName)}\n`;
                 }
-
-                // 再输出 sample doc（若有）
-                const sampleDoc = items.find(i => i.doc.type === 'sample');
-                if (sampleDoc) {
-                    md += `样例数据：\n\n`;
-                    md += '```\n' + sampleDoc.doc.text.trim() + '\n```\n\n';
-                }
-            }
-
-            if (options._schemaFallback) {
-                md += options._schemaFallback;
             }
 
             return md;

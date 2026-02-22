@@ -90,6 +90,69 @@ npm start
 npm run dev
 ```
 
+### Web 内网部署（初始实现）
+
+已提供第一版纯 Web 运行模式（登录 + 会话 + 后端 API + 前端桥接）：
+
+```bash
+# 启动 Web 服务
+npm run web:start
+
+# 浏览器访问
+http://127.0.0.1:3000
+```
+
+默认会自动读取项目根目录 `.env`（不存在时回退到内置默认值）。
+
+默认登录账号（仅开发演示）：`admin / admin123`。
+
+建议在服务器通过环境变量覆盖：
+
+```bash
+# 必填：内部账号（逗号分隔）
+WEB_USERS="alice:pass1,bob:pass2"
+
+# 可选：服务地址
+WEB_HOST=0.0.0.0
+WEB_PORT=3000
+
+# 可选：后端统一数据库配置（默认锁定）
+WEB_DB_LOCKED=true
+WEB_DB_HOST=127.0.0.1
+WEB_DB_PORT=3306
+WEB_DB_USER=readonly
+WEB_DB_PASSWORD=your_password
+WEB_DB_NAME=your_database
+
+# 可选：服务器统一托管智谱 GLM Key
+ZHIPU_API_KEY=your_zhipu_key
+```
+
+也可以直接编辑根目录 `.env`（推荐）：
+
+```bash
+WEB_HOST=0.0.0.0
+WEB_PORT=3000
+WEB_USERS=admin:admin123
+ZHIPU_API_KEY=
+WEB_DB_LOCKED=true
+WEB_DB_HOST=127.0.0.1
+WEB_DB_PORT=3306
+WEB_DB_USER=root
+WEB_DB_PASSWORD=root
+WEB_DB_NAME=
+```
+
+当前 Web 版本已收敛为单模型模式：仅保留智谱 GLM（`glm-4.7-flash`）。
+
+数据库 RAG 已增强：
+- 每表样本行提升到 20 条（用于更稳健的上下文构建）
+- 额外抽取列画像（高频值、非空计数、数值/时间范围）以减少“关键信息漏检”
+
+> 说明：当前 Web 版本会将每个用户的数据写入 `storage/web-users/<username>/`，用于实现按用户隔离。
+>
+> 数据库连接弹窗中的默认 `host/port/user/password` 也会读取 `.env` 的 `WEB_DB_HOST/WEB_DB_PORT/WEB_DB_USER/WEB_DB_PASSWORD`。
+
 ## 详细使用指南
 
 ### 基础设置
@@ -175,6 +238,9 @@ npm run dev
 llm-chat/
 ├── main.js              # Electron 主进程
 ├── preload.js           # 预加载脚本，提供安全的 IPC 通信
+├── web-server.js        # Web 后端入口（登录/会话/API/静态资源）
+├── web-bridge.js        # 浏览器端 electronAPI 兼容层
+├── login.html           # Web 登录页
 ├── renderer.js          # 渲染进程主逻辑（2000+ 行）
 ├── agent-manager.js     # Agent 管理（渲染进程：列表/编辑/按对话绑定 + 按模式提示词 + Agent 私有知识库）
 ├── default-settings.json # 默认设置（发版默认值单一来源；首次启动写入 storage/settings.json）

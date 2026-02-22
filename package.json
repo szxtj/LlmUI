@@ -6,6 +6,8 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
+    "web:start": "node web-server.js",
+    "web:dev": "node web-server.js",
     "build": "electron-builder",
     
     "dist": "electron-builder --publish=never"

@@ -9,11 +9,82 @@ class DatabaseManager {
         this.isConfirmingDisconnect = false;
         this.disconnectTimeout = null;
         this._ragReady = false;
+        this.defaultDbConfig = {
+            host: 'localhost',
+            port: 3306,
+            user: '',
+            password: ''
+        };
         this.init();
     }
 
     init() {
         this.bindEvents();
+        this.loadDbDefaults();
+    }
+
+    async loadDbDefaults() {
+        try {
+            if (!window.electronAPI || typeof window.electronAPI.getDBDefaults !== 'function') {
+                this.applyDbDefaultsToForm();
+                return;
+            }
+
+            const config = await window.electronAPI.getDBDefaults();
+            if (config && typeof config === 'object') {
+                this.defaultDbConfig = {
+                    host: String(config.host || this.defaultDbConfig.host),
+                    port: Number(config.port || this.defaultDbConfig.port) || 3306,
+                    user: String(config.user || this.defaultDbConfig.user),
+                    password: String(config.password || this.defaultDbConfig.password)
+                };
+            }
+        } catch (error) {
+            console.warn('Failed to load DB defaults, using fallback defaults.');
+        }
+
+        this.applyDbDefaultsToForm();
+    }
+
+    applyDbDefaultsToForm() {
+        const hostInput = document.getElementById('dbHost');
+        const portInput = document.getElementById('dbPort');
+        const userInput = document.getElementById('dbUser');
+        const passwordInput = document.getElementById('dbPassword');
+
+        if (hostInput) {
+            hostInput.placeholder = this.defaultDbConfig.host || 'localhost';
+        }
+        if (portInput) {
+            portInput.placeholder = String(this.defaultDbConfig.port || 3306);
+        }
+        if (userInput) {
+            userInput.placeholder = this.defaultDbConfig.user || '用户名';
+        }
+        if (passwordInput) {
+            passwordInput.placeholder = this.defaultDbConfig.password || '密码';
+        }
+
+        if (hostInput && !hostInput.value.trim()) {
+            hostInput.value = this.defaultDbConfig.host;
+        }
+        if (portInput && !portInput.value.trim()) {
+            portInput.value = String(this.defaultDbConfig.port || 3306);
+        }
+        if (userInput && !userInput.value.trim()) {
+            const defaultUser = this.defaultDbConfig.user || '';
+            if (defaultUser) {
+                userInput.value = defaultUser;
+                userInput.classList.add('default-value');
+            }
+        }
+        if (passwordInput && !passwordInput.value.trim()) {
+            const defaultPassword = this.defaultDbConfig.password || '';
+            if (defaultPassword) {
+                passwordInput.value = defaultPassword;
+                passwordInput.classList.add('default-value');
+            }
+        }
     }
 
     bindEvents() {
@@ -111,10 +182,14 @@ class DatabaseManager {
             
             // 处理默认值的focus和blur事件
             if (id === 'dbUser' || id === 'dbPassword') {
-                const defaultValue = 'root';
+                const getDefaultValue = () => {
+                    if (id === 'dbUser') return this.defaultDbConfig.user || '';
+                    return this.defaultDbConfig.password || '';
+                };
                 
                 // 聚焦时，如果是默认值就清空
                 input.addEventListener('focus', () => {
+                    const defaultValue = getDefaultValue();
                     if (input.value === defaultValue && input.classList.contains('default-value')) {
                         input.value = '';
                         input.classList.remove('default-value');
@@ -123,7 +198,8 @@ class DatabaseManager {
                 
                 // 失焦时，如果为空就恢复默认值
                 input.addEventListener('blur', () => {
-                    if (input.value.trim() === '') {
+                    const defaultValue = getDefaultValue();
+                    if (input.value.trim() === '' && defaultValue) {
                         input.value = defaultValue;
                         input.classList.add('default-value');
                     } else {
@@ -389,7 +465,7 @@ class DatabaseManager {
                 throw new Error(schemaResult.error);
             }
 
-            const sampleResult = await window.electronAPI.getDBSampleData(5);
+            const sampleResult = await window.electronAPI.getDBSampleData(1);
             if (!sampleResult.success) {
                 throw new Error(sampleResult.error);
             }

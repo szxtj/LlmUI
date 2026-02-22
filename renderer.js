@@ -182,7 +182,7 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
         let decoder = new TextDecoder();
         let buffer = '';
 
-        if (modelConfig.provider === 'gemini') {
+        if (modelConfig.provider === 'gemini' || modelConfig.provider === 'zhipu') {
             const geminiOptions = {
                 model: modelConfig.model,
                 temperature: 0.7,
@@ -190,7 +190,9 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
                 stream: true,
             };
 
-            const chunks = await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
+            const chunks = modelConfig.provider === 'zhipu'
+                ? await window.electronAPI.zhipuChatStream(messagesToSend, geminiOptions)
+                : await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
             let chunkIndex = 0;
             reader = {
                 read: async () => {
@@ -387,8 +389,9 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
         } else {
             const msg = String(error?.message || '');
             if (msg.includes('429')) {
-                assistantMessage.content = 'Gemini 返回 429（限流/配额）。请稍后重试，或在设置中切换为本地模型/更换 Gemini 模型，并检查 API Key 的配额与计费状态。';
-                showToast('Gemini 429：限流/配额不足，请稍后重试', 'warning', 4000);
+                const providerName = modelConfig.provider === 'zhipu' ? '智谱' : 'Gemini';
+                assistantMessage.content = `${providerName} 返回 429（限流/配额）。请稍后重试，或在设置中切换模型并检查 API Key 的配额状态。`;
+                showToast(`${providerName} 429：限流/配额不足，请稍后重试`, 'warning', 4000);
             } else {
                 assistantMessage.content = '抱歉，发生了错误: ' + msg;
             }
@@ -1970,6 +1973,14 @@ async function callChatModelOnce(modelConfig, messages, { temperature, max_token
         });
     }
 
+    if (modelConfig.provider === 'zhipu') {
+        return await window.electronAPI.zhipuChat(messages, {
+            model: modelConfig.model,
+            temperature,
+            max_tokens
+        });
+    }
+
     const response = await fetch(modelConfig.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2176,7 +2187,7 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
         });
         sqlMessages.push({ role: 'user', content: sqlGenerationPrompt + ragPrompt });
         
-        if (modelConfig.provider === 'gemini') {
+        if (modelConfig.provider === 'gemini' || modelConfig.provider === 'zhipu') {
             // 使用 Gemini API
             const geminiOptions = {
                 model: modelConfig.model,
@@ -2184,7 +2195,9 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
                 max_tokens: 6000,
             };
             
-            sqlContent = await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
+            sqlContent = modelConfig.provider === 'zhipu'
+                ? await window.electronAPI.zhipuChat(sqlMessages, geminiOptions)
+                : await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
         } else {
             // 使用本地 LLM API
             const sqlResponse = await fetch(modelConfig.apiUrl, {
@@ -2576,7 +2589,7 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         });
         analysisMessages.push({ role: 'user', content: analysisPrompt });
         
-        if (modelConfig.provider === 'gemini') {
+        if (modelConfig.provider === 'gemini' || modelConfig.provider === 'zhipu') {
             // 使用 Gemini API
             const geminiOptions = {
                 model: modelConfig.model,
@@ -2585,7 +2598,9 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
                 stream: true,
             };
             
-            const chunks = await window.electronAPI.geminiChatStream(analysisMessages, geminiOptions);
+            const chunks = modelConfig.provider === 'zhipu'
+                ? await window.electronAPI.zhipuChatStream(analysisMessages, geminiOptions)
+                : await window.electronAPI.geminiChatStream(analysisMessages, geminiOptions);
             
             // 创建模拟的 reader
             let chunkIndex = 0;
