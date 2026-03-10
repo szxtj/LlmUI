@@ -1,13 +1,12 @@
 {
-  "name": "llm-chat",
-  "version": "2.6.0",
-  "description": "An AI chat tool with DB search",
+  "name": "sqlchat",
+  "version": "1.0.0",
+  "description": "SQLChat desktop app for local LLM powered database analysis",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder",
-    
     "dist": "electron-builder --publish=never"
   },
   "keywords": [
@@ -17,7 +16,6 @@
     "ai",
     "database"
   ],
-  "author": "xtj sz",
   "license": "MIT",
   "devDependencies": {
     "electron": "^28.0.0",
@@ -26,12 +24,11 @@
   "dependencies": {
     "highlight.js": "^11.9.0",
     "marked": "^11.1.0",
-    "mysql2": "^3.6.5",
-    "openai": "^5.11.0"
+    "mysql2": "^3.6.5"
   },
   "build": {
-    "appId": "com.llmchat.app",
-    "productName": "LLM Chat",
+    "appId": "com.sqlchat.app",
+    "productName": "SQLChat",
     "directories": {
       "output": "dist"
     },
@@ -51,7 +48,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LLM Chat"
+      "shortcutName": "SQLChat"
     },
     "files": [
       "**/*",
@@ -65,5 +62,6 @@
       "!record/**",
       "!storage/**"
     ]
-  }
+  },
+  "author": "SQLChat contributors"
 }

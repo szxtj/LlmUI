@@ -2,18 +2,10 @@
 class SettingsManager {
     constructor() {
         this.settings = {
-            darkMode: true,  // 默认深色模式
-            modelProvider: 'gemini',  // 默认使用 Gemini
-            // 模型配置
+            darkMode: true,
             models: {
-                // 本地 LLM 配置
                 local: {
                     apiUrl: 'http://127.0.0.1:5000/v1/chat/completions'
-                },
-                // Gemini 配置
-                gemini: {
-                    model: 'gemini-2.5-flash',  // 默认模型
-                    apiKey: ''
                 }
             }
         };
@@ -21,13 +13,9 @@ class SettingsManager {
     }
 
     async init() {
-        // 加载保存的设置
         await this.loadSettings();
-        // 迁移旧设置
         await this.migrateSettings();
-        // 应用设置
         this.applySettings();
-        // 绑定事件
         this.bindEvents();
     }
 
@@ -36,14 +24,16 @@ class SettingsManager {
         try {
             const savedSettings = await window.electronAPI.loadSettings();
             if (savedSettings) {
-                // 合并加载的设置，确保新增的字段有默认值
                 this.settings = {
                     ...this.settings,
                     ...savedSettings,
-                    // 确保models字段存在
                     models: {
                         ...this.settings.models,
-                        ...(savedSettings.models || {})
+                        ...(savedSettings.models || {}),
+                        local: {
+                            ...this.settings.models.local,
+                            ...((savedSettings.models && savedSettings.models.local) || {})
+                        }
                     }
                 };
             }
@@ -60,39 +50,19 @@ class SettingsManager {
             console.error('Failed to save settings:', e);
         }
     }
-    
-    // 迁移旧设置
+
+    // 迁移旧设置，只保留本地 LLM 配置
     async migrateSettings() {
-        // 如果没有本地配置，创建它
-        if (!this.settings.models.local) {
-            this.settings.models.local = {
-                apiUrl: 'http://127.0.0.1:5000/v1/chat/completions'
-            };
-        }
-
-        // 确保 Gemini 节点存在
-        if (!this.settings.models.gemini) {
-            this.settings.models.gemini = {
-                model: 'gemini-2.5-flash',
-                apiKey: ''
-            };
-        }
-
-        // 清理已废弃的旧设置，并迁移 provider
-        if (this.settings.modelProvider !== 'local' && this.settings.modelProvider !== 'gemini') {
-            this.settings.modelProvider = 'gemini';
-        }
-
-        // 仅保留当前支持的模型配置，避免旧字段残留
-        if (this.settings.models) {
-            const { local, gemini } = this.settings.models;
-            this.settings.models = { local, gemini };
-        }
-        // 规范化设置结构：仅保留当前支持的顶层字段
+        const savedLocalApiUrl = this.settings?.models?.local?.apiUrl;
         this.settings = {
             darkMode: !!this.settings.darkMode,
-            modelProvider: this.settings.modelProvider,
-            models: this.settings.models
+            models: {
+                local: {
+                    apiUrl: typeof savedLocalApiUrl === 'string' && savedLocalApiUrl.trim()
+                        ? savedLocalApiUrl.trim()
+                        : 'http://127.0.0.1:5000/v1/chat/completions'
+                }
+            }
         };
 
         await this.saveSettings();
@@ -100,53 +70,14 @@ class SettingsManager {
 
     // 应用设置
     applySettings() {
-        // 应用深色模式
         this.applyDarkMode(this.settings.darkMode);
 
-
-        // 应用模型提供商
-        const modelProviderInputs = document.querySelectorAll('input[name="modelProvider"]');
-        modelProviderInputs.forEach(input => {
-            input.checked = input.value === this.settings.modelProvider;
-        });
-
-        // 应用 Gemini 配置
-        const geminiModel = document.getElementById('geminiModel');
-        if (geminiModel) {
-            geminiModel.value = this.settings.models.gemini.model;
-        }
-
-        this.syncGeminiModelSelectUI();
-        
-        const geminiApiKey = document.getElementById('geminiApiKey');
-        if (geminiApiKey) {
-            geminiApiKey.value = this.settings.models.gemini.apiKey || '';
-        }
-
-        // 应用本地 LLM 配置
         const localApiUrl = document.getElementById('localApiUrl');
         if (localApiUrl) {
             localApiUrl.value = this.settings.models.local.apiUrl;
         }
-        
-        // 根据模型提供商显示/隐藏相应的设置
+
         this.updateProviderVisibility();
-    }
-
-    syncGeminiModelSelectUI() {
-        const geminiModel = document.getElementById('geminiModel');
-        const selectText = document.getElementById('geminiModelSelectText');
-        const optionsContainer = document.getElementById('geminiModelOptions');
-        if (!geminiModel || !selectText || !optionsContainer) return;
-
-        const selectedOption = geminiModel.options[geminiModel.selectedIndex];
-        if (selectedOption) {
-            selectText.textContent = selectedOption.textContent;
-        }
-
-        optionsContainer.querySelectorAll('.custom-option').forEach(opt => {
-            opt.classList.toggle('selected', opt.dataset.value === geminiModel.value);
-        });
     }
 
     // 应用深色模式
@@ -157,101 +88,29 @@ class SettingsManager {
             document.body.classList.add('light-mode');
         }
 
-        // 更新toggle状态
         const darkModeToggle = document.getElementById('darkModeToggle');
         if (darkModeToggle) {
             darkModeToggle.checked = isDark;
         }
     }
 
-    // 更新提供商相关UI的可见性
+    // 更新模型配置区域可见性
     updateProviderVisibility() {
-        const geminiSettings = document.querySelector('.gemini-settings');
         const localSettings = document.querySelector('.local-settings');
-
-        // 先隐藏所有设置
-        if (geminiSettings) geminiSettings.style.display = 'none';
-        if (localSettings) localSettings.style.display = 'none';
-
-        // 根据选择显示对应设置
-        if (this.settings.modelProvider === 'gemini') {
-            if (geminiSettings) geminiSettings.style.display = 'block';
-            this.updateGeminiApiKey();
-        } else {
-            if (localSettings) localSettings.style.display = 'block';
-            this.checkLocalStatus();
+        if (localSettings) {
+            localSettings.style.display = 'block';
         }
+        this.checkLocalStatus();
     }
 
-    // 检查 Gemini API 状态
-    async checkGeminiStatus() {
-        const statusElement = document.getElementById('geminiStatus');
-        if (!statusElement) return;
-
-        try {
-            const isInitialized = await window.electronAPI.checkGemini();
-            if (isInitialized) {
-                statusElement.textContent = 'API Key 已配置 ✓';
-                statusElement.classList.add('success');
-                statusElement.classList.remove('error');
-            } else {
-                statusElement.textContent = '请输入 API Key';
-                statusElement.classList.add('error');
-                statusElement.classList.remove('success');
-            }
-        } catch (error) {
-            statusElement.textContent = '检查失败';
-            statusElement.classList.add('error');
-            statusElement.classList.remove('success');
-        }
-    }
-    
-    // 更新 Gemini API Key
-    async updateGeminiApiKey() {
-        const apiKey = this.settings.models.gemini.apiKey;
-        if (!apiKey) {
-            await this.checkGeminiStatus();
-            return;
-        }
-        
-        const statusElement = document.getElementById('geminiStatus');
-        if (statusElement) {
-            statusElement.textContent = '正在验证 API Key...';
-            statusElement.classList.remove('success', 'error');
-        }
-        
-        try {
-            const isInitialized = await window.electronAPI.updateGeminiKey(apiKey);
-            if (isInitialized) {
-                if (statusElement) {
-                    statusElement.textContent = 'API Key 已配置 ✓';
-                    statusElement.classList.add('success');
-                    statusElement.classList.remove('error');
-                }
-            } else {
-                if (statusElement) {
-                    statusElement.textContent = 'API Key 无效';
-                    statusElement.classList.add('error');
-                    statusElement.classList.remove('success');
-                }
-            }
-        } catch (error) {
-            if (statusElement) {
-                statusElement.textContent = '验证失败';
-                statusElement.classList.add('error');
-                statusElement.classList.remove('success');
-            }
-        }
-    }
-    
     // 检查本地 LLM 状态
     async checkLocalStatus() {
         const statusElement = document.getElementById('localStatus');
         if (!statusElement) return;
-        
+
         statusElement.textContent = '检查连接...';
         statusElement.classList.remove('success', 'error');
-        
+
         try {
             const apiUrl = this.settings.models.local.apiUrl;
             if (!apiUrl) {
@@ -259,8 +118,7 @@ class SettingsManager {
                 statusElement.classList.add('error');
                 return;
             }
-            
-            // 尝试连接本地 API
+
             const response = await fetch(apiUrl, {
                 method: 'POST',
                 headers: {
@@ -272,9 +130,8 @@ class SettingsManager {
                     max_tokens: 1
                 })
             });
-            
+
             if (response.ok || response.status === 400) {
-                // 200 OK 或 400 Bad Request 都表示服务器在运行
                 statusElement.textContent = '已连接到服务器 ✓';
                 statusElement.classList.add('success');
                 statusElement.classList.remove('error');
@@ -290,10 +147,8 @@ class SettingsManager {
         }
     }
 
-
     // 绑定事件
     bindEvents() {
-        // 设置按钮点击事件
         const settingsBtn = document.getElementById('settingsBtn');
         const settingsModal = document.getElementById('settingsModalOverlay');
         const settingsClose = document.getElementById('settingsModalClose');
@@ -310,7 +165,6 @@ class SettingsManager {
             });
         }
 
-        // 点击模态框外部关闭
         if (settingsModal) {
             settingsModal.addEventListener('click', (e) => {
                 if (e.target === settingsModal) {
@@ -319,7 +173,6 @@ class SettingsManager {
             });
         }
 
-        // 深色模式切换
         const darkModeToggle = document.getElementById('darkModeToggle');
         if (darkModeToggle) {
             darkModeToggle.addEventListener('change', (e) => {
@@ -327,35 +180,11 @@ class SettingsManager {
                 this.applyDarkMode(this.settings.darkMode);
                 this.saveSettings();
 
-                // 显示切换提示
                 const mode = this.settings.darkMode ? '深色' : '浅色';
                 showToast(`已切换到${mode}模式`, 'info');
             });
         }
 
-
-        // 模型提供商切换
-        const modelProviderInputs = document.querySelectorAll('input[name="modelProvider"]');
-        modelProviderInputs.forEach(input => {
-            input.addEventListener('change', (e) => {
-                if (e.target.checked) {
-                    this.settings.modelProvider = e.target.value;
-                    this.saveSettings();
-                    this.updateProviderVisibility();
-
-                    let providerName;
-                    if (e.target.value === 'gemini') {
-                        providerName = 'Gemini';
-                    } else {
-                        providerName = '本地LLM';
-                    }
-                    showToast(`已切换到 ${providerName}`, 'info');
-                }
-            });
-        });
-
-        
-        // 本地 LLM 配置
         const localApiUrl = document.getElementById('localApiUrl');
         if (localApiUrl) {
             localApiUrl.addEventListener('input', (e) => {
@@ -365,73 +194,10 @@ class SettingsManager {
             });
         }
 
-        // Gemini 模型选择
-        const geminiModel = document.getElementById('geminiModel');
-        if (geminiModel) {
-            geminiModel.addEventListener('change', (e) => {
-                this.settings.models.gemini.model = e.target.value;
-                this.saveSettings();
-                showToast(`已切换 Gemini 模型：${e.target.value}`, 'info');
-            });
-        }
-
-        // Gemini 自定义下拉框（复用数据库连接处的样式）
-        const customGeminiSelect = document.getElementById('customGeminiModelSelect');
-        const customGeminiOptions = document.getElementById('geminiModelOptions');
-        const geminiModelSelectText = document.getElementById('geminiModelSelectText');
-
-        if (customGeminiSelect && customGeminiOptions && geminiModel && geminiModelSelectText) {
-            const trigger = customGeminiSelect.querySelector('.custom-select-trigger');
-            if (trigger) {
-                trigger.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    customGeminiSelect.classList.toggle('open');
-                });
-            }
-
-            document.addEventListener('click', (e) => {
-                if (!customGeminiSelect.contains(e.target)) {
-                    customGeminiSelect.classList.remove('open');
-                }
-            });
-
-            customGeminiOptions.addEventListener('click', (e) => {
-                const option = e.target.closest('.custom-option');
-                if (!option) return;
-
-                const value = option.dataset.value;
-                const text = option.textContent;
-
-                geminiModelSelectText.textContent = text;
-                geminiModel.value = value;
-
-                customGeminiOptions.querySelectorAll('.custom-option').forEach(opt => {
-                    opt.classList.remove('selected');
-                });
-                option.classList.add('selected');
-
-                customGeminiSelect.classList.remove('open');
-                geminiModel.dispatchEvent(new Event('change'));
-            });
-
-            this.syncGeminiModelSelectUI();
-        }
-        
-        // Gemini API Key 配置
-        const geminiApiKey = document.getElementById('geminiApiKey');
-        if (geminiApiKey) {
-            geminiApiKey.addEventListener('input', (e) => {
-                this.settings.models.gemini.apiKey = e.target.value;
-                this.saveSettings();
-                this.updateGeminiApiKey();
-            });
-        }
-
-        // ESC键关闭设置
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                const settingsModal = document.getElementById('settingsModalOverlay');
-                if (settingsModal && settingsModal.classList.contains('active')) {
+                const modal = document.getElementById('settingsModalOverlay');
+                if (modal && modal.classList.contains('active')) {
                     this.closeSettingsModal();
                 }
             }
@@ -444,11 +210,8 @@ class SettingsManager {
         if (modal) {
             modal.classList.add('active');
             document.body.style.overflow = 'hidden';
-
-            // 更新提供商可见性和 Gemini 状态
             this.updateProviderVisibility();
 
-            // 通知其他模块（Agent/KB/Prompt）同步当前对话绑定
             try {
                 document.dispatchEvent(new CustomEvent('settings-modal-opened'));
             } catch (e) {
@@ -468,7 +231,13 @@ class SettingsManager {
 
     // 获取当前设置
     getSettings() {
-        return { ...this.settings };
+        return {
+            ...this.settings,
+            models: {
+                ...this.settings.models,
+                local: { ...this.settings.models.local }
+            }
+        };
     }
 
     // 更新设置
@@ -486,14 +255,9 @@ class SettingsManager {
     resetToDefaults() {
         this.settings = {
             darkMode: true,
-            modelProvider: 'gemini',
             models: {
                 local: {
                     apiUrl: 'http://127.0.0.1:5000/v1/chat/completions'
-                },
-                gemini: {
-                    model: 'gemini-3-flash-preview',
-                    apiKey: ''
                 }
             }
         };
@@ -502,23 +266,13 @@ class SettingsManager {
         showToast('设置已重置为默认值', 'info');
     }
 
-    // 获取当前查询模式的模型配置
+    // 获取当前模型配置
     getCurrentModelConfig() {
-        if (this.settings.modelProvider === 'gemini') {
-            const config = {
-                provider: 'gemini',
-                ...this.settings.models.gemini
-            };
-            
-            
-            return config;
-        } else {
-            return {
-                provider: 'local',
-                apiUrl: this.settings.models.local.apiUrl,
-                model: 'local-model'
-            };
-        }
+        return {
+            provider: 'local',
+            apiUrl: this.settings.models.local.apiUrl,
+            model: 'local-model'
+        };
     }
 
     // 获取特定模式的模型配置
@@ -528,8 +282,8 @@ class SettingsManager {
 
     // 更新模型配置
     updateModelConfig(mode, config) {
-        if (this.settings.models[mode]) {
-            Object.assign(this.settings.models[mode], config);
+        if (mode === 'local' && this.settings.models.local) {
+            Object.assign(this.settings.models.local, config);
             this.saveSettings();
             return true;
         }
@@ -547,7 +301,6 @@ let settingsManager = null;
 
 // 初始化设置管理器
 document.addEventListener('DOMContentLoaded', () => {
-    // 确保在所有DOM元素加载后初始化
     setTimeout(() => {
         settingsManager = new SettingsManager();
         window.settingsManager = settingsManager;

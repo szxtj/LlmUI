@@ -2,7 +2,6 @@ const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const DatabaseHandler = require('./database-handler');
-const geminiHandler = require('./gemini-handler');
 const storageHandler = require('./storage-handler');
 
 let mainWindow;
@@ -131,78 +130,6 @@ ipcMain.handle('db-get-schema-only', async () => {
 
 ipcMain.handle('db-get-sample-data', async (event, limit) => {
   return await dbHandler.getSampleData(limit);
-});
-
-// Gemini API 相关处理
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function isRateLimit429(err) {
-  if (!err) return false;
-  if (err.status === 429) return true;
-  if (err.code === 429) return true;
-  const msg = String(err.message || '');
-  return /\b429\b/.test(msg);
-}
-
-async function withRateLimitRetry(fn, { maxAttempts = 3, baseDelayMs = 800 } = {}) {
-  let lastError;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (!isRateLimit429(err) || attempt === maxAttempts) throw err;
-      const backoff = baseDelayMs * Math.pow(2, attempt - 1);
-      const jitter = Math.floor(Math.random() * 200);
-      await sleep(backoff + jitter);
-    }
-  }
-  throw lastError;
-}
-
-ipcMain.handle('gemini-chat', async (event, messages, options) => {
-  try {
-    if (!geminiHandler.isInitialized()) {
-      throw new Error('Gemini API not initialized. Please configure API Key in settings.');
-    }
-    return await withRateLimitRetry(() => geminiHandler.chat(messages, options));
-  } catch (error) {
-    console.error('Gemini chat error:', error);
-    throw error;
-  }
-});
-
-ipcMain.handle('gemini-chat-stream', async (event, messages, options) => {
-  try {
-    if (!geminiHandler.isInitialized()) {
-      throw new Error('Gemini API not initialized. Please configure API Key in settings.');
-    }
-
-    return await withRateLimitRetry(async () => {
-      const stream = await geminiHandler.chatStream(messages, options);
-      const chunks = [];
-
-      for await (const chunk of stream) {
-        chunks.push(chunk);
-      }
-
-      return chunks;
-    });
-  } catch (error) {
-    console.error('Gemini chat stream error:', error);
-    throw error;
-  }
-});
-
-ipcMain.handle('gemini-check', async () => {
-  return geminiHandler.isInitialized();
-});
-
-ipcMain.handle('gemini-update-key', async (event, apiKey) => {
-  geminiHandler.updateApiKey(apiKey);
-  return geminiHandler.isInitialized();
 });
 
 // 存储相关 IPC 处理
