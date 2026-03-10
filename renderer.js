@@ -182,47 +182,26 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
         let decoder = new TextDecoder();
         let buffer = '';
 
-        if (modelConfig.provider === 'gemini') {
-            const geminiOptions = {
+        const response = await fetch(modelConfig.apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
                 model: modelConfig.model,
-                temperature: 0.7,
-                max_tokens: 6000,
+                messages: messagesToSend,
                 stream: true,
-            };
+                temperature: 0.7,
+                max_tokens: 6000
+            }),
+            signal: currentAbortController.signal
+        });
 
-            const chunks = await window.electronAPI.geminiChatStream(messagesToSend, geminiOptions);
-            let chunkIndex = 0;
-            reader = {
-                read: async () => {
-                    if (chunkIndex < chunks.length) {
-                        const chunk = chunks[chunkIndex++];
-                        return { done: false, value: new TextEncoder().encode(chunk) };
-                    }
-                    return { done: true };
-                }
-            };
-        } else {
-            const response = await fetch(modelConfig.apiUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: messagesToSend,
-                    stream: true,
-                    temperature: 0.7,
-                    max_tokens: 6000
-                }),
-                signal: currentAbortController.signal
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            reader = response.body.getReader();
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
         }
+
+        reader = response.body.getReader();
 
         // 状态管理
         let hasThinkTag = false;
@@ -387,8 +366,8 @@ async function streamNormalReply({ message, chatIdAtStart, messageDiv, assistant
         } else {
             const msg = String(error?.message || '');
             if (msg.includes('429')) {
-                assistantMessage.content = 'Gemini 返回 429（限流/配额）。请稍后重试，或在设置中切换为本地模型/更换 Gemini 模型，并检查 API Key 的配额与计费状态。';
-                showToast('Gemini 429：限流/配额不足，请稍后重试', 'warning', 4000);
+                assistantMessage.content = '本地模型服务返回 429（限流或繁忙）。请稍后重试，并检查本地 LLM 服务状态。';
+                showToast('本地模型服务 429：请稍后重试', 'warning', 4000);
             } else {
                 assistantMessage.content = '抱歉，发生了错误: ' + msg;
             }
@@ -960,7 +939,7 @@ function setEmptyState() {
     const emptyMessage = document.createElement('div');
     emptyMessage.className = 'empty-chat-message';
     emptyMessage.innerHTML = `
-        <h2>欢迎使用 LLM Chat</h2>
+        <h2>欢迎使用 SQLChat</h2>
         <p>请点击"新建对话"按钮开始聊天</p>
     `;
     chatContainer.appendChild(emptyMessage);
@@ -1962,14 +1941,6 @@ async function saveAssistantContentForChat({ chatId, actionId, content }) {
 }
 
 async function callChatModelOnce(modelConfig, messages, { temperature, max_tokens }, signal) {
-    if (modelConfig.provider === 'gemini') {
-        return await window.electronAPI.geminiChat(messages, {
-            model: modelConfig.model,
-            temperature,
-            max_tokens
-        });
-    }
-
     const response = await fetch(modelConfig.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2176,39 +2147,28 @@ async function handleSmartQueryMode(message, chatIdAtStart, messageDiv, options 
         });
         sqlMessages.push({ role: 'user', content: sqlGenerationPrompt + ragPrompt });
         
-        if (modelConfig.provider === 'gemini') {
-            // 使用 Gemini API
-            const geminiOptions = {
+        // 使用本地 LLM API
+        const sqlResponse = await fetch(modelConfig.apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
                 model: modelConfig.model,
-                temperature: 0.3, // 降低温度以获得更精确的 SQL
-                max_tokens: 6000,
-            };
-            
-            sqlContent = await window.electronAPI.geminiChat(sqlMessages, geminiOptions);
-        } else {
-            // 使用本地 LLM API
-            const sqlResponse = await fetch(modelConfig.apiUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: sqlMessages,
-                    stream: false,
-                    temperature: 0.3,
-                    max_tokens: 6000
-                }),
-                signal: currentAbortController.signal
-            });
-            
-            if (!sqlResponse.ok) {
-                throw new Error(`HTTP error! status: ${sqlResponse.status}`);
-            }
-            
-            const sqlResult = await sqlResponse.json();
-            sqlContent = sqlResult.choices[0].message.content;
+                messages: sqlMessages,
+                stream: false,
+                temperature: 0.3,
+                max_tokens: 6000
+            }),
+            signal: currentAbortController.signal
+        });
+        
+        if (!sqlResponse.ok) {
+            throw new Error(`HTTP error! status: ${sqlResponse.status}`);
         }
+        
+        const sqlResult = await sqlResponse.json();
+        sqlContent = sqlResult.choices[0].message.content;
         
         // console.log('=== AI 生成的 SQL 响应 ===', sqlContent);
         
@@ -2576,51 +2536,27 @@ ${rowCount > 0 ? '```\n' + resultData + '```' : '查询未返回任何数据'}
         });
         analysisMessages.push({ role: 'user', content: analysisPrompt });
         
-        if (modelConfig.provider === 'gemini') {
-            // 使用 Gemini API
-            const geminiOptions = {
+        // 使用本地 LLM API
+        const analysisResponse = await fetch(modelConfig.apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
                 model: modelConfig.model,
-                temperature: 0.7,
-                max_tokens: 6000,
+                messages: analysisMessages,
                 stream: true,
-            };
-            
-            const chunks = await window.electronAPI.geminiChatStream(analysisMessages, geminiOptions);
-            
-            // 创建模拟的 reader
-            let chunkIndex = 0;
-            analysisReader = {
-                read: async () => {
-                    if (chunkIndex < chunks.length) {
-                        const chunk = chunks[chunkIndex++];
-                        return { done: false, value: new TextEncoder().encode(chunk) };
-                    }
-                    return { done: true };
-                }
-            };
-        } else {
-            // 使用本地 LLM API
-            const analysisResponse = await fetch(modelConfig.apiUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: modelConfig.model,
-                    messages: analysisMessages,
-                    stream: true,
-                    temperature: 0.7,
-                    max_tokens: 6000
-                }),
-                signal: currentAbortController.signal
-            });
-            
-            if (!analysisResponse.ok) {
-                throw new Error(`HTTP error! status: ${analysisResponse.status}`);
-            }
-            
-            analysisReader = analysisResponse.body.getReader();
+                temperature: 0.7,
+                max_tokens: 6000
+            }),
+            signal: currentAbortController.signal
+        });
+        
+        if (!analysisResponse.ok) {
+            throw new Error(`HTTP error! status: ${analysisResponse.status}`);
         }
+        
+        analysisReader = analysisResponse.body.getReader();
         
         // 延迟一点时间确保加载动画可见
         await new Promise(resolve => setTimeout(resolve, 100));

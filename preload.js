@@ -20,13 +20,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   executeQuery: (query) => ipcRenderer.invoke('db-execute-query', query),
   getDBSchemaOnly: () => ipcRenderer.invoke('db-get-schema-only'),
   getDBSampleData: (limit) => ipcRenderer.invoke('db-get-sample-data', limit),
-  
-  // Gemini API
-  geminiChat: (messages, options) => ipcRenderer.invoke('gemini-chat', messages, options),
-  geminiChatStream: (messages, options) => ipcRenderer.invoke('gemini-chat-stream', messages, options),
-  checkGemini: () => ipcRenderer.invoke('gemini-check'),
-  updateGeminiKey: (apiKey) => ipcRenderer.invoke('gemini-update-key', apiKey),
-  
   // Storage API
   getAllChats: () => ipcRenderer.invoke('storage-get-all-chats'),
   getChat: (chatId) => ipcRenderer.invoke('storage-get-chat', chatId),
